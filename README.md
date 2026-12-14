@@ -56,4 +56,20 @@ python final.py
 ```
 visit ```http://localhost:5000``` or any other port as displayed on terminal to run the application and follow the above mentioned steps.
 
+## Route tests
 
+In a Python 3.12 virtual environment, install the test dependencies once with
+`python -m pip install -r requirements-test.txt`. Run from the repository root:
+
+```bash
+python -m pytest -q -rx tests
+```
+
+From another directory, pass the absolute path to `tests` instead. The suite
+uses Flask's test client, real NumPy files and a fresh temporary working
+folder per case. Face detection and comparison are mocked; no user photos,
+model files, dlib or running server are required.
+
+`-rx` shows known gaps: the missing homepage, upload validation (#2), and
+repeat uploads and empty detections (#3). Remove the corresponding `xfail`
+as each behavior is fixed. The tests do not change application behavior.
