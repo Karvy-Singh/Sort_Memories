@@ -137,7 +137,9 @@ def test_missing_files_do_not_process_images(client, faces, route):
 
 
 @pytest.mark.parametrize("route", ["/upload", "/recog"])
-@pytest.mark.parametrize("name, data", [("empty.png", b""), ("notes.txt", PNG)])
+@pytest.mark.parametrize(
+    "name, data", [("empty.png", b""), ("notes.txt", PNG)], ids=["empty", "unsupported"]
+)
 @pytest.mark.xfail(
     strict=True, raises=AssertionError, reason="#2: upload validation not implemented"
 )
@@ -152,7 +154,14 @@ def test_reject_before_decoding(client, faces, route, name, data):
 
 def test_bad_group_image_does_not_block_valid_match(client, faces):
     references()
-    faces.load_image_file.side_effect = [OSError("invalid image"), PNG]
+
+    def decode(path):
+        data = Path(path).read_bytes()
+        if data != PNG:
+            raise OSError("invalid image")
+        return data
+
+    faces.load_image_file.side_effect = decode
     faces.face_locations.return_value = [SMALL, LARGE]
     faces.face_encodings.return_value = [[2.0], [1.0]]
     faces.compare_faces.side_effect = [[False, True], [True, False]]
