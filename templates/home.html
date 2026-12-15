@@ -1,0 +1,186 @@
+
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block heading %}
+Your memories, organised.
+{% endblock %}
+
+{% block intro %}
+Looking for your friends in photos? We got you!
+{% endblock %}
+
+{% block page_content %}
+
+<style>
+    .dashboard-stats {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem;
+        margin-top: 2rem;
+    }
+
+    .stat-card:nth-child(odd) { transform: rotate(-0.8deg); }
+    .stat-card:nth-child(even) { transform: rotate(0.8deg); }
+
+    .stat-card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 1.5rem;
+        box-shadow: var(--shadow);
+    }
+
+    .stat-card .number {
+        font-family: var(--display);
+        font-size: 3rem;
+        font-weight: 600;
+        line-height: 1.2;
+        margin: 0.5rem 0;
+    }
+
+    .stat-card .description {
+        color: var(--muted);
+        font-size: 0.9rem;
+    }
+
+    .dashboard-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem;
+        margin-top: 2rem;
+    }
+
+    .action-card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 1.5rem;
+    }
+
+    .action-card h2 {
+        font-family: var(--display);
+        font-weight: 600;
+        font-size: 1.4rem;
+        margin: 0 0 0.5rem;
+    }
+
+    .action-card p {
+        color: var(--muted);
+        font-size: 0.95rem;
+        min-height: 3rem;
+    }
+
+    .action-card a {
+        display: inline-block;
+        text-decoration: none;
+        font-weight: 600;
+        background: var(--green);
+        color: var(--green-ink);
+        padding: 0.65rem 1.2rem;
+        border-radius: 999px;
+    }
+
+    .action-card:nth-child(2) a {
+        background: var(--rose);
+        color: white;
+    }
+
+    .action-card a:focus-visible {
+        outline: 3px solid var(--green);
+        outline-offset: 2px;
+    }
+
+    .setup-notice {
+        margin-top: 1.5rem;
+        padding: 1rem;
+        border-radius: 12px;
+        background: var(--tint);
+        border: 1px solid var(--line);
+    }
+
+    @media (max-width: 30rem) {
+        .dashboard-stats,
+        .dashboard-actions {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+
+<section class="dashboard-stats" aria-label="Your statistics">
+
+    <article class="stat-card">
+        <span class="description">Registered people</span>
+
+        <p class="number">{{ registered_people }}</p>
+
+        <span class="description">
+            People available for recognition
+        </span>
+    </article>
+
+    <article class="stat-card">
+        <span class="description">Photos sorted</span>
+
+        <p class="number">{{ sorted_photos }}</p>
+
+        <span class="description">
+            Photographs saved successfully
+        </span>
+    </article>
+
+</section>
+
+{% if not has_people %}
+    <div class="setup-notice" role="status">
+        <strong>Get started</strong>
+        <p>
+            Upload photographs of people you want to find.
+            <br>
+            Sort your photographs with ease!
+        </p>
+    </div>
+{% endif %}
+
+<section class="dashboard-actions">
+
+    <article class="action-card">
+        <h2>Add People</h2>
+
+        <p>
+            Upload photographs to register
+            the people you want to recognise.
+        </p>
+
+        <a href="{{ url_for('upload_file') }}">
+            Add people
+        </a>
+    </article>
+
+    <article class="action-card">
+        <h2>Sort Photos</h2>
+
+        <p>
+            Upload photographs and find
+            pictures containing the registered people.
+        </p>
+
+        {% if has_people %}
+            <a href="{{ url_for('facerecog_process') }}">
+                Sort photos
+            </a>
+        {% else %}
+            <a href="{{ url_for('upload_file') }}">
+                Add people first
+            </a>
+        {% endif %}
+    </article>
+
+
+</section>
+
+{% endblock %}
+
+{% block scripts %}
+{% endblock %}

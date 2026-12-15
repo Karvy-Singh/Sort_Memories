@@ -1,110 +1,201 @@
-from flask import Flask, jsonify, request, render_template, redirect, url_for
-from werkzeug.utils import secure_filename
-from flask_cors import CORS
 import os
 import shutil
-import numpy as np
+import tempfile
+
 import face_recognition
+import numpy as np
+from flask import Flask, jsonify, render_template, request, url_for
+from flask_cors import CORS
+from werkzeug.utils import secure_filename
 
 facerecog = Flask(__name__)
 CORS(facerecog)
 
-UPLOAD_FOLDER = os.path.join(os.getcwd(), 'uploads')
-UPLOAD_FOLDER_2 = os.path.join(os.getcwd(), 'uploads2')
-SAVED_DATA_FOLDER = os.path.join(os.getcwd(), 'saved_data')
-KNOWN_ENCODINGS_PATH = 'known_encodings.npy'
-KNOWN_LABELS_PATH = 'known_labels.npy'
+BASE_DIR = os.getcwd()
+SAVED_DATA_FOLDER = os.path.join(BASE_DIR, 'saved_data')
+KNOWN_ENCODINGS_PATH = os.path.join(BASE_DIR, 'known_encodings.npy')
+KNOWN_LABELS_PATH = os.path.join(BASE_DIR, 'known_labels.npy')
 
-# Create folders if they don't exist
-for folder in [UPLOAD_FOLDER, UPLOAD_FOLDER_2, SAVED_DATA_FOLDER]:
-    if not os.path.exists(folder):
-        os.makedirs(folder)
+ALLOWED_EXTENSIONS = {'jpg', 'jpeg', 'png'}
+MAX_FILES_PER_REQUEST = 100
+facerecog.config['MAX_CONTENT_LENGTH'] = 200 * 1024 * 1024  
 
-@facerecog.route('/upload', methods=['GET','POST'])
+MATCH_DISTANCE = 0.5  # lower = stricter
+
+os.makedirs(SAVED_DATA_FOLDER, exist_ok=True)
+
+def allowed_file(filename):
+    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
+
+def save_to_temp(file_storage, tmp_dir):
+    """Validate one upload and save it into tmp_dir.
+
+    Returns (path, None) on success or (None, reason) on failure.
+    """
+    name = secure_filename(file_storage.filename or '')
+    if not name:
+        return None, 'Missing file name'
+    if not allowed_file(name):
+        return None, 'Unsupported type. Use JPG or PNG'
+    path = os.path.join(tmp_dir, name)
+    file_storage.save(path)
+    try:
+        face_recognition.load_image_file(path)  # fails if it is not a real image
+    except Exception:
+        return None, 'File is not a readable image'
+    return path, None
+
+
+def unique_path(folder, filename):
+    """Avoid overwriting an earlier result with the same file name."""
+    stem, ext = os.path.splitext(filename)
+    path = os.path.join(folder, filename)
+    n = 1
+    while os.path.exists(path):
+        path = os.path.join(folder, f'{stem}_{n}{ext}')
+        n += 1
+    return path
+
+def get_files():
+    files = request.files.getlist('files[]')
+    if not files or all(f.filename == '' for f in files):
+        return None, (jsonify(error='Choose at least one image.'), 400)
+    if len(files) > MAX_FILES_PER_REQUEST:
+        return None, (jsonify(error=f'Upload at most {MAX_FILES_PER_REQUEST} images at a time.'), 400)
+    return files, None
+
+def people_registered():
+    """How many people are saved (0 if setup has not been done yet)."""
+    if not (os.path.exists(KNOWN_ENCODINGS_PATH) and os.path.exists(KNOWN_LABELS_PATH)):
+        return 0
+    try:
+        return len(np.load(KNOWN_LABELS_PATH))
+    except Exception:
+        return 0
+
+
+def saved_photos():
+    """File names of sorted photos, newest first."""
+    if not os.path.isdir(SAVED_DATA_FOLDER):
+        return []
+    names = [
+        n for n in os.listdir(SAVED_DATA_FOLDER)
+        if os.path.isfile(os.path.join(SAVED_DATA_FOLDER, n)) and allowed_file(n)
+    ]
+    names.sort(key=lambda n: os.path.getmtime(os.path.join(SAVED_DATA_FOLDER, n)), reverse=True)
+    return names
+
+
+@facerecog.route('/')
+def index():
+    registered_people = people_registered()
+    return render_template(
+        'home.html',
+        registered_people=registered_people,
+        sorted_photos=len(saved_photos()),
+        has_people=registered_people > 0
+    )
+
+@facerecog.route('/upload', methods=['GET', 'POST'])
 def upload_file():
-    files = request.files.getlist('files[]')
-    if len(files) > 0:
-        features = []
-        labels = []
-        label_count = 0
-        print("encoding faces from 'uploads' folder")
+    """Step 1: learn one face per uploaded sample photo."""
+    if request.method == 'GET':
+        return render_template('face_detect.html')
+    files, err = get_files()
+    if err:
+        return err
+    encodings, results = [], []
+    with tempfile.TemporaryDirectory() as tmp_dir:
         for f in files:
-            filename = secure_filename(f.filename)
-            file_path = os.path.join(UPLOAD_FOLDER, filename)
-            if not os.path.exists(file_path):
-                f.save(file_path)
-                image = face_recognition.load_image_file(file_path)
-                face_locations = face_recognition.face_locations(image)
-                if len(face_locations) > 0:
-                    # Pick largest face by area
-                    face_locations = sorted(face_locations, key=lambda loc: (loc[2]-loc[0])*(loc[1]-loc[3]), reverse=True)
-                    top, right, bottom, left = face_locations[0]
-                    face_encoding = face_recognition.face_encodings(image, [face_locations[0]])[0]
-                    features.append(face_encoding)
-                    label_count += 1
-                    labels.append(label_count)
-
-        if len(features) > 0:
-            np.save(KNOWN_ENCODINGS_PATH, features)
-            np.save(KNOWN_LABELS_PATH, labels)
-            print(f"Saved {len(features)} face encodings.")
-        else:
-            print("No faces found in the 'uploads' folder.")
-
-        shutil.rmtree(UPLOAD_FOLDER)
-        return redirect(url_for("facerecog_process"))
-    return render_template('face_detect.html')
-
-@facerecog.route('/recog', methods=['GET','POST'])
-def facerecog_process():
-    if not os.path.exists(KNOWN_ENCODINGS_PATH) or not os.path.exists(KNOWN_LABELS_PATH):
-        return render_template('face_recog.html')
-
-    known_encodings = np.load(KNOWN_ENCODINGS_PATH, allow_pickle=True)
-    known_labels = np.load(KNOWN_LABELS_PATH, allow_pickle=True)
-    print(known_labels)
-    files = request.files.getlist('files[]')
-    #l=[]
-    for f in files:
-        filename = secure_filename(f.filename)
-        file_path = os.path.join(UPLOAD_FOLDER_2, filename)
-        f.save(file_path)
-        if os.path.isfile(file_path):
+            name = secure_filename(f.filename or '') or '(unnamed)'
+            path, reason = save_to_temp(f, tmp_dir)
+            if reason:
+                results.append({'name': name, 'status': 'skipped', 'reason': reason})
+                continue
             try:
-                image = face_recognition.load_image_file(file_path)
-                face_locations = face_recognition.face_locations(image)
-
-                if len(face_locations) > 0:
-                    face_enc = face_recognition.face_encodings(image, face_locations)
-                   # matched_labels = set()  
-                    l=[]
-                    c = 0  #counter for matched faces
-
-                for face_encoding, (top, right, bottom, left) in zip(face_enc, face_locations):
-                    # Compare against known encodings
-                    matches = face_recognition.compare_faces(known_encodings, face_encoding, tolerance=0.6)
-                    distances = face_recognition.face_distance(known_encodings, face_encoding)
-
-                    if True in matches:
-                            best_match_index = np.argmin(distances)
-                            # Check distance threshold for the best match
-                            if distances[best_match_index] < 0.5:
-                                #matched_labels.add(known_labels[best_match_index])
-                                c += 1
-                                l.append(c)
-                                print(f"Match found for {filename}: Label {known_labels[best_match_index]}")
-
-                # Save the image only if both known faces are detected
-                #required_labels = {1, 2} 
-                if set(l) == set(known_labels):  
-                    shutil.copy(file_path, os.path.join(SAVED_DATA_FOLDER, filename))
-                    print(f"Image saved: {filename}")
-
+                image = face_recognition.load_image_file(path)
+                locations = face_recognition.face_locations(image)
+                if not locations:
+                    results.append({'name': name, 'status': 'skipped', 'reason': 'No face found'})
+                    continue
+                # Use the largest face by area
+                largest = max(locations, key=lambda l: (l[2] - l[0]) * (l[1] - l[3]))
+                encodings.append(face_recognition.face_encodings(image, [largest])[0])
+                note = 'Used the largest face' if len(locations) > 1 else None
+                results.append({'name': name, 'status': 'ok', 'reason': note})
             except Exception as e:
-                print(f"Error processing file {file_path}: {e}")
+                print(f'Error processing {name}: {e}')
+                results.append({'name': name, 'status': 'skipped', 'reason': 'Could not process this image'})
 
-    return render_template('face_recog.html')
+    if not encodings:
+        # Keep any previously saved people instead of overwriting them with nothing.
+        return jsonify(error='No faces found in the uploaded images.', results=results), 422
+
+    np.save(KNOWN_ENCODINGS_PATH, np.array(encodings))
+    np.save(KNOWN_LABELS_PATH, np.arange(1, len(encodings) + 1))
+    return jsonify(saved=len(encodings), results=results,
+                   next=url_for('facerecog_process'), next_label='Continue to sort photos')
+
+
+@facerecog.route('/recog', methods=['GET', 'POST'])
+def facerecog_process():
+    """Step 2: keep group photos that contain every known person."""
+    if request.method == 'GET':
+        has_people = people_registered() > 0
+        return render_template('face_recog.html', has_people=has_people)
+
+    if people_registered() == 0:
+        return jsonify(error='Add your people first.', next=url_for('upload_file'),
+                       next_label='Add people first'), 409
+
+    files, err = get_files()
+    if err:
+        return err
+
+    known_encodings = np.load(KNOWN_ENCODINGS_PATH)
+    known_labels = set(int(x) for x in np.load(KNOWN_LABELS_PATH))
+
+    results, kept = [], 0
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        for f in files:
+            name = secure_filename(f.filename or '') or '(unnamed)'
+            path, reason = save_to_temp(f, tmp_dir)
+            if reason:
+                results.append({'name': name, 'status': 'skipped', 'reason': reason})
+                continue
+            try:
+                image = face_recognition.load_image_file(path)
+                locations = face_recognition.face_locations(image)
+                if not locations:
+                    results.append({'name': name, 'status': 'no_match', 'reason': 'No faces found'})
+                    continue
+
+                matched = set()
+                for enc in face_recognition.face_encodings(image, locations):
+                    distances = face_recognition.face_distance(known_encodings, enc)
+                    best = int(np.argmin(distances))
+                    if distances[best] < MATCH_DISTANCE:
+                        matched.add(best + 1)  # labels are 1-based
+
+                if matched == known_labels:
+                    shutil.copy(path, unique_path(SAVED_DATA_FOLDER, name))
+                    kept += 1
+                    results.append({'name': name, 'status': 'saved', 'reason': None})
+                else:
+                    reason = f'Found {len(matched)} of {len(known_labels)} people'
+                    results.append({'name': name, 'status': 'no_match', 'reason': reason})
+            except Exception as e:
+                print(f'Error processing {name}: {e}')
+                results.append({'name': name, 'status': 'skipped', 'reason': 'Could not process this image'})
+
+    return jsonify(saved=kept, total=len(files), results=results, folder='saved_data')
+
+
+@facerecog.errorhandler(413)
+def too_large(_):
+    return jsonify(error='Upload is too large. Send fewer or smaller images.'), 413
+
 
 if __name__ == '__main__':
     facerecog.run(debug=True)
-
