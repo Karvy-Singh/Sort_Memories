@@ -9,8 +9,8 @@ import face_recognition
 
 facerecog = Flask(__name__)
 
-MAX_CONTENT_LENGTH = 10 * 1024 *1024 # 10MB
-facerecog.config['MAX_CONTENT_LENGTH'] = MAX_CONTENT_LENGTH
+MAX_UPLOAD_SIZE = int(os.environ.get("MAX_UPLOAD_SIZE", 10 * 1024 * 1024))
+facerecog.config['MAX_CONTENT_LENGTH'] = MAX_UPLOAD_SIZE
 
 CORS(facerecog)
 
@@ -49,7 +49,7 @@ def validate_image(file):
         if file_size == 0:
             return False, "The uploaded file is empty."
 
-        if file_size > MAX_CONTENT_LENGTH:
+        if file_size > MAX_UPLOAD_SIZE:
             return False, "File exceeds the maximum allowed size."
 
         image = Image.open(file.stream)
@@ -104,6 +104,21 @@ def validate_upload_batch(files, destination_folder):
 
     return validated_files, None, None
 
+def save_upload(file, destination_folder, filename):
+    file_path = os.path.join(destination_folder, filename)
+
+    try:
+        file.stream.seek(0)
+
+        # "xb" creates a new file and refuses to overwrite an existing one.
+        with open(file_path, "xb") as destination:
+            shutil.copyfileobj(file.stream, destination)
+
+        return file_path
+
+    except FileExistsError:
+        return None
+
 @facerecog.route('/upload', methods=['GET','POST'])
 def upload_file():
     if request.method == 'GET':
@@ -122,9 +137,12 @@ def upload_file():
     print("encoding faces from 'uploads' folder")
 
     for f, filename in validated_files:
-        file_path = os.path.join(UPLOAD_FOLDER, filename)
+        file_path = save_upload(f, UPLOAD_FOLDER, filename)
 
-        f.save(file_path)
+        if file_path is None:
+           return jsonify({"error": f"File '{filename}' already exists."
+        }), 409
+
         image = face_recognition.load_image_file(file_path)
         face_locations = face_recognition.face_locations(image)
 
@@ -171,9 +189,11 @@ def facerecog_process():
     print(known_labels)
 
     for f, filename in validated_files:
-        file_path = os.path.join(UPLOAD_FOLDER_2, filename)
+        file_path = save_upload(f, UPLOAD_FOLDER_2, filename)
 
-        f.save(file_path)
+        if file_path is None:
+            return jsonify({"error": f"File '{filename}' already exists."
+         }), 409
 
         if os.path.isfile(file_path):
             try:
@@ -215,12 +235,14 @@ def facerecog_process():
             except Exception as e:
                 print(f"Error processing file {file_path}: {e}")
 
-    return render_template('face_recog.html')
+    return redirect(url_for("facerecog_process"))
 
 @facerecog.errorhandler(413)
 def request_entity_too_large(error):
+    max_size_mb = MAX_UPLOAD_SIZE / (1024 * 1024)
+
     return jsonify({
-        "error": "Upload too large. Maximum request size is 10 MB."
+        "error": f"Upload too large. Maximum request size is {max_size_mb:g} MB."
     }), 413
 
 if __name__ == '__main__':

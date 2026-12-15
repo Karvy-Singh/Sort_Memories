@@ -24,6 +24,9 @@
 <div id="dropZone">
     {% block drop_zone_text %}Drag and drop files here or click to upload{% endblock %}
 </div>
+
+<p id="uploadMessage" role="alert" aria-live="polite"></p>
+
 <input type="file" id="fileInput" style="display: none;" multiple>
 
 {% block scripts %}
@@ -56,27 +59,48 @@
         handleFiles(event.dataTransfer.files);
     });
 
-    // Function to handle files
-    function handleFiles(files) {
-        const formData = new FormData();
-        for (let i = 0; i < files.length; i++) {
-            formData.append('files[]', files[i]); // Add multiple files
-        }
-        
-        fetch("{% block fetch_url %}/upload{% endblock %}", {
-            method: 'POST',
-            body: formData
-        })
-        .then(response => {
-            // Check if there's a redirection response
-            if (response.redirected) {
-                // Redirect to the new URL
-                window.location.href = response.url;
-            }
-            return response.json();
-        })
-    
+    async function handleFiles(files) {
+    if (!files || files.length === 0) {
+        return;
     }
+
+    uploadMessage.textContent = 'Uploading...';
+
+    const formData = new FormData();
+
+    for (let i = 0; i < files.length; i++) {
+        formData.append('files[]', files[i]);
+    }
+
+    try {
+        const response = await fetch(
+            "{% block fetch_url %}/upload{% endblock %}",
+            {
+                method: 'POST',
+                body: formData
+            }
+        );
+
+        if (response.redirected) {
+            window.location.href = response.url;
+            return;
+        }
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            alert(result.error || 'Upload failed. Please try again.');
+            return;
+        }
+
+        uploadMessage.textContent =
+            result.message || 'Upload completed successfully.';
+
+    } catch (error) {
+        alert('Something went wrong while uploading. Please try again.');
+        console.error('Upload error:', error);
+    }
+}
 </script>
 {% endblock %}
 
