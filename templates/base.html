@@ -205,6 +205,15 @@
         {% endblock %}
     </div>
 </main>
+<h2>{% block heading %}Upload Files{% endblock %}</h2>
+
+<div id="dropZone">
+    {% block drop_zone_text %}Drag and drop files here or click to upload{% endblock %}
+</div>
+
+<p id="uploadMessage" role="alert" aria-live="polite"></p>
+
+<input type="file" id="fileInput" style="display: none;" multiple>
 
 {% block scripts %}
 <script>
@@ -350,6 +359,56 @@
             submitBtn.disabled = LOCKED || selected.length === 0;
         }
     });
+    
+
+    dropZone.addEventListener('drop', (event) => {
+        event.preventDefault();
+        dropZone.classList.remove('dragover');
+        handleFiles(event.dataTransfer.files);
+    });
+
+    async function handleFiles(files) {
+    if (!files || files.length === 0) {
+        return;
+    }
+
+    uploadMessage.textContent = 'Uploading...';
+
+    const formData = new FormData();
+
+    for (let i = 0; i < files.length; i++) {
+        formData.append('files[]', files[i]);
+    }
+
+    try {
+        const response = await fetch(
+            "{% block fetch_url %}/upload{% endblock %}",
+            {
+                method: 'POST',
+                body: formData
+            }
+        );
+
+        if (response.redirected) {
+            window.location.href = response.url;
+            return;
+        }
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            alert(result.error || 'Upload failed. Please try again.');
+            return;
+        }
+
+        uploadMessage.textContent =
+            result.message || 'Upload completed successfully.';
+
+    } catch (error) {
+        alert('Something went wrong while uploading. Please try again.');
+        console.error('Upload error:', error);
+    }
+}
 </script>
 {% endblock %}
 

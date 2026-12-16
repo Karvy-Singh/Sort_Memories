@@ -169,3 +169,10 @@ cython_debug/
 
 # PyPI configuration file
 .pypirc
+
+# Face recognition generated files
+known_encodings.npy
+known_labels.npy
+uploads/
+uploads2/
+saved_data/
