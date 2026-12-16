@@ -1,5 +1,5 @@
 from PIL import Image, UnidentifiedImageError
-from flask import Flask, jsonify, request, render_template, redirect, url_for
+from flask import (Flask, jsonify, request, render_template, redirect, url_for, send_from_directory, abort)
 from werkzeug.utils import secure_filename
 from flask_cors import CORS
 import os
@@ -119,6 +119,103 @@ def save_upload(file, destination_folder, filename):
     except FileExistsError:
         return None
 
+def get_result_images():
+    # Returns valid image filenames from the results directory.
+
+    allowed_extensions = {'.jpg', '.jpeg', '.png'}
+    result_images = []
+
+    if not os.path.isdir(SAVED_DATA_FOLDER):
+        return result_images
+
+    for filename in os.listdir(SAVED_DATA_FOLDER):
+        file_path = os.path.join(SAVED_DATA_FOLDER, filename)
+
+        if not os.path.isfile(file_path) or os.path.islink(file_path):
+            continue
+
+        if os.path.splitext(filename)[1].lower() not in allowed_extensions:
+            continue
+
+        try:
+            with Image.open(file_path) as image:
+                image.verify()
+
+            result_images.append(filename)
+
+        except (UnidentifiedImageError, OSError, ValueError):
+            continue
+
+    return sorted(result_images, key=str.lower)
+
+@facerecog.route('/results')
+def results():
+    images = get_result_images()
+    return render_template('results.html', images=images)
+
+def get_safe_result_path(filename):
+#Validate that a result image exists inside saved_data.
+
+    if not filename or secure_filename(filename) != filename:
+        return None
+
+    allowed_extensions = {'.jpg', '.jpeg', '.png'}
+
+    if os.path.splitext(filename)[1].lower() not in allowed_extensions:
+        return None
+
+    result_folder = os.path.realpath(SAVED_DATA_FOLDER)
+    file_path = os.path.realpath(
+        os.path.join(result_folder, filename)
+    )
+
+    # Ensure the resolved path stays inside saved_data.
+    if os.path.commonpath([result_folder, file_path]) != result_folder:
+        return None
+
+    if not os.path.isfile(file_path):
+        return None
+
+    return file_path
+
+
+@facerecog.route('/results/image/<filename>')
+def view_result_image(filename):
+    if get_safe_result_path(filename) is None:
+        abort(404)
+
+    return send_from_directory(SAVED_DATA_FOLDER, filename)
+
+
+@facerecog.route('/results/download/<filename>')
+def download_result_image(filename):
+    if get_safe_result_path(filename) is None:
+        abort(404)
+
+    return send_from_directory(SAVED_DATA_FOLDER, filename, as_attachment=True)
+
+@facerecog.route('/results/clear', methods=['POST'])
+def clear_results():
+    #Remove matched images without deleting unrelated files.
+
+    if not os.path.isdir(SAVED_DATA_FOLDER):
+        return redirect(url_for('results'))
+
+    try:
+        with os.scandir(SAVED_DATA_FOLDER) as entries:
+            for entry in entries:
+                if (
+                    entry.is_file(follow_symlinks=False)
+                    and os.path.splitext(entry.name)[1].lower()
+                    in {'.jpg', '.jpeg', '.png'}
+                ):
+                    os.unlink(entry.path)
+
+    except OSError as error:
+        print(f"Error clearing results: {error}")
+
+    return redirect(url_for('results'))
+
 @facerecog.route('/upload', methods=['GET','POST'])
 def upload_file():
     if request.method == 'GET':
@@ -235,7 +332,7 @@ def facerecog_process():
             except Exception as e:
                 print(f"Error processing file {file_path}: {e}")
 
-    return redirect(url_for("facerecog_process"))
+    return redirect(url_for("results"))
 
 @facerecog.errorhandler(413)
 def request_entity_too_large(error):

@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Matched Memories</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 30px;
+            font-family: Arial, sans-serif;
+            background: #f5f5f5;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            margin: 0;
+        }
+
+        .count {
+            color: #666;
+            margin-top: 8px;
+        }
+
+        .gallery {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 20px;
+        }
+
+        .image-card {
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .image-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 18px rgba(0, 0, 0, 0.15);
+        }
+
+        .thumbnail {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+            display: block;
+            cursor: pointer;
+        }
+
+        .image-info {
+            padding: 12px;
+        }
+
+        .filename {
+            overflow-wrap: anywhere;
+            margin: 0 0 12px;
+        }
+
+        .actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        button, .download-btn {
+            padding: 9px 12px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            text-decoration: none;
+            font-size: 14px;
+        }
+
+        button {
+            background: #333;
+            color: white;
+        }
+
+        .download-btn {
+            background: #e8e8e8;
+            color: #333;
+        }
+
+        .clear-btn {
+        background: #dc3545;
+        color: white;
+        }
+
+        .clear-btn:hover {
+        background: #b02a37;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 80px 20px;
+            background: white;
+            border-radius: 10px;
+        }
+
+        .back-link {
+            color: #333;
+            text-decoration: none;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 10;
+            align-items: center;
+            justify-content: center;
+            padding: 30px;
+        }
+
+        .modal img {
+            max-width: 90%;
+            max-height: 85vh;
+            object-fit: contain;
+        }
+
+        .close {
+            position: absolute;
+            top: 20px;
+            right: 30px;
+            font-size: 35px;
+            color: white;
+            background: none;
+        }
+
+        #galleryStatus {
+            margin-bottom: 15px;
+            color: #666;
+        }
+        
+        .thumbnail {
+            background: #eee;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 15px;
+            }
+
+            .gallery {
+                grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            }
+
+            .thumbnail {
+                height: 150px;
+            }
+        }
+
+    </style>
+</head>
+
+<body>
+    <main class="container">
+        <header>
+            <div>
+                <h1>Your Matched Memories</h1>
+                <p class="count">{{ images|length }} matched photo(s)</p>
+            </div>
+            <div class="actions">
+                <a href="{{ url_for('facerecog_process') }}" class="back-link">
+                ← Back to Face Recognition
+            </a>
+            {% if images %}
+            <form action="{{ url_for('clear_results') }}" method="POST" onsubmit="return confirm('Are you sure you want to clear all your matched results?');">
+                <button type="submit" class="clear-btn"> Clear Results </button>
+            </form>
+            {% endif %}
+        </div>
+            
+        </header>
+
+        {% if images %}
+            <p id="galleryStatus" role="status" aria-live="polite">Loading matched photos...</p>
+            <section class="gallery" aria-label="Matched photos">
+                {% for image in images %}
+                    <article class="image-card">
+                        <img src="{{ url_for('view_result_image', filename=image) }}" alt="Matched photo: {{ image }}" class="thumbnail" loading="eager" onclick="openPreview(this.src, this.alt)">
+                        <div class="image-info">
+                            <p class="filename">{{ image }}</p>
+
+                            <div class="actions">
+                                <button type="button" onclick="openPreview('{{ url_for('view_result_image', filename=image) }}','{{ image }}')">
+                                    Preview
+                                </button>
+
+                                <a class="download-btn" href="{{ url_for('download_result_image', filename=image) }}">
+                                    Download
+                                </a>
+                            </div>
+                        </div>
+                    </article>
+                {% endfor %}
+            </section>
+        {% else %}
+            <section class="empty-state">
+                <h2>No matched photos yet!</h2>
+                <p>Upload group photos to find your favourite people.</p>
+            </section>
+        {% endif %}
+    </main>
+
+    <div class="modal" id="previewModal" role="dialog"
+         aria-modal="true" aria-label="Image preview">
+        <button class="close" onclick="closePreview()"
+                aria-label="Close preview">&times;</button>
+        <img id="previewImage" src="" alt="">
+    </div>
+
+    <script>
+        const modal = document.getElementById('previewModal');
+        const previewImage = document.getElementById('previewImage');
+
+        function openPreview(src, alt) {
+            previewImage.src = src;
+            previewImage.alt = alt;
+            modal.style.display = 'flex';
+        }
+
+        function closePreview() {
+            modal.style.display = 'none';
+            previewImage.src = '';
+        }
+
+        modal.addEventListener('click', (event) => {
+            if (event.target === modal) {
+                closePreview();
+            }
+        });
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+                closePreview();
+            }
+        });
+
+        const galleryStatus = document.getElementById('galleryStatus');
+const galleryImages = document.querySelectorAll('.thumbnail');
+
+let imagesRemaining = galleryImages.length;
+let failedImages = 0;
+
+function finishImageLoad(failed = false) {
+    if (failed) {
+        failedImages++;
+    }
+
+    imagesRemaining--;
+
+    if (imagesRemaining === 0) {
+        if (failedImages > 0) {
+            galleryStatus.textContent =
+                `${failedImages} photo(s) could not be loaded. They may have been deleted or moved.`;
+        } else {
+            galleryStatus.textContent = '';
+        }
+    }
+}
+
+galleryImages.forEach((img) => {
+    if (img.complete) {
+        finishImageLoad(img.naturalWidth === 0);
+    } else {
+        img.addEventListener('load', () => finishImageLoad());
+        img.addEventListener('error', () => finishImageLoad(true));
+    }
+});
+    </script>
+</body>
+</html>

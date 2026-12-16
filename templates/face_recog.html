@@ -4,3 +4,36 @@
 {% block heading %}Upload the images for face recognition{% endblock %}
 {% block drop_zone_text %}Drag and drop images for recognition here or click to upload{% endblock %}
 {% block fetch_url %}/recog{% endblock %}
+
+{% block extra_content %}
+<div class="results-link-container">
+    <a href="{{ url_for('results') }}" class="results-button">
+        View Matched Results
+    </a>
+</div>
+
+<style>
+    .results-link-container {
+        width: 100%;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        margin: 30px auto;
+        padding: 0 15px;
+        box-sizing: border-box;
+    }
+
+    .results-button {
+        display: inline-block;
+        padding: 12px 24px;
+        background-color: #e53935;
+        color: white;
+        text-decoration: none;
+        border-radius: 6px;
+        font-size: 15px;
+        font-weight: 600;
+        text-align: center;
+        box-sizing: border-box;
+    }
+</style>
+{% endblock %}
