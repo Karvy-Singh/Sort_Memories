@@ -185,10 +185,17 @@ def test_valid_reference_upload(
         "load_image_file",
         lambda path: np.zeros((100, 100, 3), dtype=np.uint8)
     )
+
     monkeypatch.setattr(
         final.face_recognition,
         "face_locations",
-        lambda image: []
+        lambda image: [(0, 100, 100, 0)]
+    )
+
+    monkeypatch.setattr(
+        final.face_recognition,
+        "face_encodings",
+        lambda image, locations: [np.array([0.1, 0.2, 0.3])]
     )
 
     response = client.post(
@@ -197,8 +204,10 @@ def test_valid_reference_upload(
         content_type="multipart/form-data"
     )
 
-    assert response.status_code == 302
-
+    assert response.status_code == 200
+    assert response.is_json
+    assert response.get_json()["saved"] == 1
+    assert (upload_folder / "reference.jpg").exists()
 
 def test_valid_group_upload(
     client, tmp_path, monkeypatch

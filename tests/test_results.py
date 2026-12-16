@@ -218,7 +218,10 @@ def test_results_after_one_processing_run(
         content_type="multipart/form-data"
     )
 
-    assert response.status_code == 302
+    assert response.status_code == 200
+    assert response.is_json
+    assert response.get_json()["saved"] == 1
+
     assert (results_dir / "group1.jpg").is_file()
 
     gallery = client.get("/results")
@@ -237,14 +240,16 @@ def test_results_after_multiple_processing_runs(
         data={"files[]": [make_test_upload("group1.jpg")]},
         content_type="multipart/form-data"
     )
-    assert first_response.status_code == 302
+    assert first_response.status_code == 200
+    assert first_response.get_json()["saved"] == 1
 
     second_response = client.post(
         "/recog",
         data={"files[]": [make_test_upload("group2.jpg")]},
         content_type="multipart/form-data"
     )
-    assert second_response.status_code == 302
+    assert second_response.status_code == 200
+    assert second_response.get_json()["saved"] == 1
 
     gallery = client.get("/results")
 
