@@ -1,13 +1,16 @@
 from PIL import Image, UnidentifiedImageError
-from flask import Flask, jsonify, request, render_template, redirect, url_for
+from flask import Flask, jsonify, request, render_template, redirect, url_for, flash
 from werkzeug.utils import secure_filename
 from flask_cors import CORS
 import os
 import shutil
 import numpy as np
 import face_recognition
+from collections import Counter
+from enrollment import enrollment_lock, load_enrollment
 
 facerecog = Flask(__name__)
+facerecog.secret_key = os.urandom(32)
 
 MAX_UPLOAD_SIZE = int(os.environ.get("MAX_UPLOAD_SIZE", 10 * 1024 * 1024))
 facerecog.config['MAX_CONTENT_LENGTH'] = MAX_UPLOAD_SIZE
@@ -119,59 +122,113 @@ def save_upload(file, destination_folder, filename):
     except FileExistsError:
         return None
 
-@facerecog.route('/upload', methods=['GET','POST'])
+def read_references(files):
+    faces, errors = [], []
+    for photo, filename in files:
+        try:
+            image = face_recognition.load_image_file(photo.stream)
+            locations = face_recognition.face_locations(image)
+            if not locations:
+                errors.append(f"{filename} — No face found. Choose a clear portrait.")
+            elif len(locations) > 1:
+                errors.append(f"{filename} — Multiple faces found. Crop to one person.")
+            else:
+                faces.append(face_recognition.face_encodings(image, locations)[0])
+        except (OSError, ValueError, RuntimeError, IndexError):
+            errors.append(f"{filename} — Could not read the face. Try another photo.")
+    return faces, errors
+
+
+def update_enrollment(data, person_id, action, files):
+    if data.legacy:
+        if action != "import":
+            raise ValueError("Import the existing references first.")
+        return "References imported. You can now rename each person."
+
+    if action in ("remove", "replace") and request.form.get("confirm") != "yes":
+        raise ValueError("Confirm removal or replacement first.")
+
+    name = request.form.get("name", "").strip()
+    if action in ("create", "rename") and not name:
+        raise ValueError("Enter a name.")
+    if action == "create" and person_id is not None:
+        raise ValueError("Select New person first.")
+    if action != "create" and person_id not in data.names:
+        raise ValueError("Select an enrolled person.")
+
+    if action == "rename":
+        data.names[person_id] = name
+        return "Name updated."
+    if action == "remove":
+        data.clear_faces(person_id)
+        del data.names[person_id]
+        return "Person and references removed."
+    if action not in ("create", "add", "replace"):
+        raise ValueError("Choose an enrollment action.")
+
+    faces, errors = read_references(files)
+    if not faces:
+        raise ValueError(" ".join(errors) or "Choose at least one reference photo.")
+    if action == "replace":
+        if errors:
+            raise ValueError("Existing references kept. " + " ".join(errors))
+        data.clear_faces(person_id)
+    person_id = data.add(person_id, name, faces)
+    count = len(faces)
+    unit = "photo" if count == 1 else "photos"
+    message = f"Saved {count} {unit} for {data.display_names()[person_id]}."
+    return " ".join([message, *errors])
+
+
+@facerecog.route('/upload', methods=['GET', 'POST'])
 def upload_file():
-    if request.method == 'GET':
-        return render_template('face_detect.html')
+    person_id = request.args.get("person_id", type=int)
+    action = request.form.get("action")
+    validated_files = []
+    if request.method == 'POST' and action not in ("import", "rename", "remove"):
+        files = request.files.getlist('files[]')
+        validated_files, error, status = validate_upload_batch(files, UPLOAD_FOLDER)
+        if error:
+            if not action:
+                return jsonify({"error": error}), status
+            flash(error)
+            return redirect(url_for("upload_file", person_id=person_id))
 
-    files = request.files.getlist('files[]')
-    validated_files, error, status = validate_upload_batch(files, UPLOAD_FOLDER)
+    try:
+        with enrollment_lock:
+            data = load_enrollment(KNOWN_ENCODINGS_PATH, KNOWN_LABELS_PATH)
+            if request.method == 'POST':
+                message = update_enrollment(data, person_id, action, validated_files)
+                data.save()
+                flash(message)
+                return redirect(url_for("upload_file"))
+    except ValueError as error:
+        flash(str(error))
+        if request.method == 'GET':
+            return render_template("face_detect.html"), 400
+        return redirect(url_for("upload_file", person_id=person_id))
+    except OSError:
+        flash("Could not save. Please retry.")
+        return redirect(url_for("upload_file", person_id=person_id))
 
-    if error:
-        return jsonify({"error": error}), status
+    return render_template(
+        "face_detect.html", data=data, people=data.display_names(),
+        counts=Counter(data.encoding_ids), selected=person_id,
+    )
 
-    features = []
-    labels = []
-    label_count = 0
-
-    print("encoding faces from 'uploads' folder")
-
-    for f, filename in validated_files:
-        file_path = save_upload(f, UPLOAD_FOLDER, filename)
-
-        if file_path is None:
-           return jsonify({"error": f"File '{filename}' already exists."
-        }), 409
-
-        image = face_recognition.load_image_file(file_path)
-        face_locations = face_recognition.face_locations(image)
-
-        if len(face_locations) > 0:
-                # Pick largest face by area
-                face_locations = sorted(face_locations, key=lambda loc: (loc[2]-loc[0])*(loc[1]-loc[3]), reverse=True)
-                top, right, bottom, left = face_locations[0]
-                face_encoding = face_recognition.face_encodings(image, [face_locations[0]])[0]
-
-                features.append(face_encoding)
-                label_count += 1
-                labels.append(label_count)
-
-    if len(features) > 0:
-        np.save(KNOWN_ENCODINGS_PATH, features)
-        np.save(KNOWN_LABELS_PATH, labels)
-        print(f"Saved {len(features)} face encodings.")
-    else:
-        print("No faces found in the 'uploads' folder.")
-
-    shutil.rmtree(UPLOAD_FOLDER)
-    os.makedirs(UPLOAD_FOLDER, exist_ok=True)
-
-    return redirect(url_for("facerecog_process"))
 
 @facerecog.route('/recog', methods=['GET','POST'])
 def facerecog_process():
+    try:
+        with enrollment_lock:
+            data = load_enrollment(KNOWN_ENCODINGS_PATH, KNOWN_LABELS_PATH)
+    except ValueError as error:
+        flash(str(error))
+        return render_template('face_recog.html'), 400
+
+    people = data.display_names()
     if request.method == 'GET':
-        return render_template('face_recog.html')
+        return render_template('face_recog.html', people=people)
 
     files = request.files.getlist('files[]')
     validated_files, error, status = validate_upload_batch(files, UPLOAD_FOLDER_2)
@@ -179,14 +236,13 @@ def facerecog_process():
     if error:
         return jsonify({"error": error}), status
 
-    if not os.path.exists(KNOWN_ENCODINGS_PATH) or not os.path.exists(KNOWN_LABELS_PATH):
+    if not people:
         return jsonify({
             "error": "No known faces uploaded. Please upload reference images first."
         }), 400
 
-    known_encodings = np.load(KNOWN_ENCODINGS_PATH, allow_pickle=True)
-    known_labels = np.load(KNOWN_LABELS_PATH, allow_pickle=True)
-    print(known_labels)
+    known_encodings = data.encodings
+    known_labels = data.encoding_ids
 
     for f, filename in validated_files:
         file_path = save_upload(f, UPLOAD_FOLDER_2, filename)
@@ -200,15 +256,13 @@ def facerecog_process():
                 image = face_recognition.load_image_file(file_path)
                 face_locations = face_recognition.face_locations(image)
 
-                 # matched_labels = set()
-                l=[]
-                c = 0  #counter for matched faces
+                matched_labels = set()
 
                 if len(face_locations) > 0:
                     face_enc = face_recognition.face_encodings(image, face_locations)
 
-                    for face_encoding, (top, right, bottom, left) in zip(face_enc, face_locations):
-                    # Compare against known encodings
+                    for face_encoding in face_enc:
+                        # Compare against known encodings
                         matches = face_recognition.compare_faces(known_encodings, face_encoding, tolerance=0.6)
                         distances = face_recognition.face_distance(known_encodings, face_encoding)
 
@@ -216,14 +270,11 @@ def facerecog_process():
                             best_match_index = np.argmin(distances)
                             # Check distance threshold for the best match
                             if distances[best_match_index] < 0.5:
-                                #matched_labels.add(known_labels[best_match_index])
-                                c += 1
-                                l.append(c)
-                                print(f"Match found for {filename}: " f"Label {known_labels[best_match_index]}")
+                                person_id = known_labels[best_match_index]
+                                matched_labels.add(person_id)
+                                print(f"Match found for {filename}: {people[person_id]} (ID {person_id})")
 
-                # Save the image only if both known faces are detected
-                #required_labels = {1, 2}
-                if set(l) == set(known_labels):
+                if matched_labels == set(known_labels):
                     saved_path = os.path.join(SAVED_DATA_FOLDER, filename)
 
                     if not os.path.exists(saved_path):

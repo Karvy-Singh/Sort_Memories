@@ -21,13 +21,18 @@
 
 <h2>{% block heading %}Upload Files{% endblock %}</h2>
 
-<div id="dropZone">
+{% for message in get_flashed_messages() %}
+    <p role="status">{{ message }}</p>
+{% endfor %}
+
+{% block content %}
+<div id="dropZone" tabindex="0" role="button">
     {% block drop_zone_text %}Drag and drop files here or click to upload{% endblock %}
 </div>
 
 <p id="uploadMessage" role="alert" aria-live="polite"></p>
 
-<input type="file" id="fileInput" style="display: none;" multiple>
+<input type="file" id="fileInput" name="files[]" accept="image/jpeg,image/png" style="display: none;" multiple>
 
 {% block scripts %}
 <script>
@@ -37,6 +42,13 @@
 
     // Click to trigger file selection
     dropZone.addEventListener('click', () => fileInput.click());
+
+    dropZone.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            fileInput.click();
+        }
+    });
 
     // Handle file input change (manual selection)
     fileInput.addEventListener('change', (event) => {
@@ -61,6 +73,13 @@
 
     async function handleFiles(files) {
     if (!files || files.length === 0) {
+        return;
+    }
+
+    // Reference photos wait for the selected enrollment action
+    if (fileInput.form) {
+        fileInput.files = files;
+        uploadMessage.textContent = files.length === 1 ? '1 photo selected' : files.length + ' photos selected';
         return;
     }
 
@@ -102,6 +121,7 @@
     }
 }
 </script>
+{% endblock %}
 {% endblock %}
 
 </body>

@@ -1,0 +1,140 @@
+import io
+import runpy
+import sys
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import chdir
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import Mock, patch
+
+import numpy as np
+
+from PIL import Image
+
+from enrollment import ARCHIVE, OLD_FACES, OLD_LABELS, load_enrollment
+
+
+APP = Path(__file__).resolve().parents[1] / "final.py"
+
+
+def photo(faces):
+    # Each nonzero pixel represents a face in a valid PNG
+    image = Image.new("L", (max(1, len(faces)), 1))
+    if faces:
+        image.putdata(list(faces))
+    stream = io.BytesIO()
+    image.save(stream, format="PNG")
+    stream.seek(0)
+    return stream
+
+
+class EnrollmentTests(unittest.TestCase):
+    def setUp(self):
+        directory = self.enterContext(TemporaryDirectory())
+        self.enterContext(chdir(directory))
+        faces = Mock()
+        faces.load_image_file.side_effect = lambda file: np.array(Image.open(file)).flatten()
+        faces.face_locations.side_effect = lambda image: list(image[image != 0])
+        faces.face_encodings.side_effect = lambda image, locs: [np.full(128, i, dtype=float) for i in locs]
+        faces.compare_faces.side_effect = lambda known, face, tolerance: np.all(known == face, axis=1)
+        faces.face_distance.side_effect = lambda known, face: np.linalg.norm(known - face, axis=1)
+        with patch.dict(sys.modules, face_recognition=faces):
+            app = runpy.run_path(str(APP))["facerecog"]
+        app.testing = True
+        self.client = app.test_client()
+
+    def submit(self, action, images=(), person_id=None, **fields):
+        url = "/upload" if person_id is None else f"/upload?person_id={person_id}"
+        files = [(photo(image), f"{i}.png") for i, image in enumerate(images)]
+        response = self.client.post(
+            url, data={"action": action, "files[]": files, **fields}, follow_redirects=True
+        )
+        self.assertEqual(response.status_code, 200)
+        return response.get_data(as_text=True)
+
+    def test_add_rename_and_reload(self):
+        self.submit("create", [b"a", b"b"], name="Rahul")
+        self.submit("create", [b"c"], name="Rahul")
+        page = self.submit("add", [b"d"], 1)
+        self.assertIn("Rahul 01 · 3 photos", page)
+        self.assertIn("Rahul 02 · 1 photo", page)
+        self.submit("rename", person_id=2, name="Aman")
+        self.assertEqual(load_enrollment().encoding_ids.tolist(), [1, 1, 2, 1])
+        page = self.client.get("/recog").get_data(as_text=True)
+        self.assertIn("Rahul, Aman", page)
+
+    def test_concurrent_additions(self):
+        self.submit("create", [b"a"], name="Aman")
+
+        def add_photo(image):
+            client = self.client.application.test_client()
+            response = client.post("/upload?person_id=1", data={
+                "action": "add", "files[]": (photo(image), "portrait.png")
+            })
+            self.assertEqual(response.status_code, 302)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            list(pool.map(add_photo, [b"b", b"c"]))
+        self.assertCountEqual(load_enrollment().encodings[:, 0], [97, 98, 99])
+
+    def test_mixed_batch_and_invalid_input(self):
+        self.assertIn("Enter a name", self.submit("create", [b"a"], name=" "))
+        self.assertIn("No face", self.submit("create", [b""], name="Aman"))
+        self.assertFalse(ARCHIVE.exists())
+        page = self.submit("create", [b"ab", b"c", b""], name="Aman")
+        self.assertIn("0.png — Multiple faces", page)
+        self.assertIn("2.png — No face", page)
+        self.assertEqual(load_enrollment().encoding_ids.tolist(), [1])
+
+    def test_confirmed_replacement_and_removal(self):
+        self.submit("create", [b"a"], name="Aman")
+        original = ARCHIVE.read_bytes()
+        self.submit("remove", person_id=1)
+        self.submit("replace", [b"b"], 1)
+        self.submit("replace", [b"b", b"bc"], 1, confirm="yes")
+        self.assertEqual(ARCHIVE.read_bytes(), original)
+        self.submit("replace", [b"b", b"c"], 1, confirm="yes")
+        self.assertEqual(load_enrollment().encodings[:, 0].tolist(), [98, 99])
+        self.submit("remove", person_id=1, confirm="yes")
+        self.assertFalse(load_enrollment().names)
+        self.submit("create", [b"d"], name="Rohan")
+        self.assertEqual(load_enrollment().names, {2: "Rohan"})
+
+    def test_import_and_recognition_use_stable_ids(self):
+        np.save(OLD_FACES, [np.full(128, i) for i in b"abc"])
+        np.save(OLD_LABELS, [4, 4, 7])
+        original = OLD_FACES.read_bytes()
+        self.assertIn("Import", self.client.get("/upload").get_data(as_text=True))
+        self.submit("create", [b"d"], name="Aman")
+        self.assertFalse(ARCHIVE.exists())
+        self.submit("import")
+        self.assertEqual(OLD_FACES.read_bytes(), original)
+        self.assertEqual(load_enrollment().names, {4: "Person 04", 7: "Person 07"})
+        for image in (b"ab", b"bc", b"ax"):
+            self.client.post("/recog", data={"files[]": (photo(image), image.decode() + ".png")})
+        self.assertEqual(list(Path("saved_data").iterdir()), [Path("saved_data/bc.png")])
+
+    def test_removed_people_stay_removed_after_import(self):
+        np.save(OLD_FACES, np.zeros((1, 128)))
+        np.save(OLD_LABELS, [5])
+        self.submit("import")
+        self.submit("remove", person_id=5, confirm="yes")
+        self.assertFalse(load_enrollment().names)
+        self.assertIn("Select an enrolled person", self.submit("add", [b"a"], 5))
+        self.assertTrue(OLD_FACES.exists())
+
+    def test_incomplete_or_damaged_data(self):
+        np.save(OLD_LABELS, [1, 2])
+        self.assertEqual(self.client.get("/upload").status_code, 400)
+        np.save(OLD_FACES, np.zeros((1, 128)))
+        self.assertEqual(self.client.get("/upload").status_code, 400)
+        ARCHIVE.write_bytes(b"damaged")
+        self.client.post("/upload", data={"action": "import"})
+        self.assertEqual(ARCHIVE.read_bytes(), b"damaged")
+
+    def test_interrupted_save_keeps_previous_data(self):
+        self.submit("create", [b"a"], name="Aman")
+        with patch("numpy.savez", side_effect=OSError):
+            self.assertIn("Could not save", self.submit("add", [b"b"], 1))
+        self.assertEqual(load_enrollment().encoding_ids.tolist(), [1])

@@ -4,3 +4,59 @@
 {% block heading %}Upload the images for individual face detection{% endblock %}
 {% block drop_zone_text %}Drag and drop images for face detection here or click to upload{% endblock %}
 {% block fetch_url %}/upload{% endblock %}
+
+{% macro confirm_button(action, label, question) %}
+    <button type="button" onclick="this.nextElementSibling.showModal()">{{ label }}</button>
+    <dialog>
+        <p>{{ question }}</p>
+        <input type="hidden" name="confirm" value="yes">
+        <button type="button" onclick="this.closest('dialog').close()">Cancel</button>
+        <button name="action" value="{{ action }}" formnovalidate>Confirm</button>
+    </dialog>
+{% endmacro %}
+
+{% block content %}
+{% if data and data.legacy %}
+    <form method="post">
+        <p>Import saved faces to edit people or add photos. The original files will be kept.</p>
+        <button name="action" value="import">Import existing references</button>
+    </form>
+{% elif data %}
+    {% set editing = selected in people %}
+    <form method="post" enctype="multipart/form-data">
+        {% if editing %}
+            <p>{{ people[selected] }} · <a href="{{ url_for('upload_file') }}">New person</a></p>
+        {% else %}
+            <p><label>Name <input name="name" required maxlength="80"></label></p>
+        {% endif %}
+        {{ super() }}
+        {% if editing %}
+            <button name="action" value="add">Add photos</button>
+            {{ confirm_button('replace', 'Replace photos', 'Replace all photos for ' ~ people[selected] ~ '?') }}
+        {% else %}
+            <button name="action" value="create">Add person</button>
+        {% endif %}
+    </form>
+    {% if editing %}
+        <form method="post">
+            <input name="name" aria-label="Name" required maxlength="80" value="{{ data.names[selected] }}">
+            <button name="action" value="rename">Rename</button>
+            {{ confirm_button('remove', 'Remove person', 'Remove ' ~ people[selected] ~ ' and all their photos?') }}
+        </form>
+    {% endif %}
+{% endif %}
+
+{% if people %}
+    <p>Enrolled people</p>
+    <ul>
+        {% for person_id, name in people.items() %}
+            <li>{{ name }} · {{ counts[person_id] }} photo{{ 's' if counts[person_id] != 1 }}
+                {% if not data.legacy %}
+                    <a href="{{ url_for('upload_file', person_id=person_id) }}">Add photos or edit</a>
+                {% endif %}
+            </li>
+        {% endfor %}
+    </ul>
+    <a href="{{ url_for('facerecog_process') }}">Continue to recognition</a>
+{% endif %}
+{% endblock %}

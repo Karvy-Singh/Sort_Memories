@@ -4,3 +4,11 @@
 {% block heading %}Upload the images for face recognition{% endblock %}
 {% block drop_zone_text %}Drag and drop images for recognition here or click to upload{% endblock %}
 {% block fetch_url %}/recog{% endblock %}
+
+{% block content %}
+{% if people %}
+    {{ super() }}
+    <p>Enrolled people · {{ people.values() | join(', ') }}</p>
+{% endif %}
+<a href="{{ url_for('upload_file') }}">Manage people</a>
+{% endblock %}
