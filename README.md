@@ -43,11 +43,13 @@ source env/bin/activate  # On Windows use `env\Scripts\activate`
 ```
 ### 3. Install Required Dependencies
 ```bash
-pip install face_recognition dlib flask Werkzeug
-```
-OR 
-```bash
 pip install -r requirements.txt
+```
+
+If the environment was created before the current requirements were added, install
+the missing packaging dependency explicitly:
+```bash
+pip install "setuptools<81"
 ```
 ### 4. Run the Application
 ```bash
