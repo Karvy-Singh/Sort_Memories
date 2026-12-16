@@ -4,6 +4,7 @@ from werkzeug.utils import secure_filename
 from flask_cors import CORS
 import os
 import shutil
+from tempfile import TemporaryDirectory
 import numpy as np
 import face_recognition
 
@@ -14,16 +15,9 @@ facerecog.config['MAX_CONTENT_LENGTH'] = MAX_UPLOAD_SIZE
 
 CORS(facerecog)
 
-UPLOAD_FOLDER = os.path.join(os.getcwd(), 'uploads')
-UPLOAD_FOLDER_2 = os.path.join(os.getcwd(), 'uploads2')
 SAVED_DATA_FOLDER = os.path.join(os.getcwd(), 'saved_data')
 KNOWN_ENCODINGS_PATH = 'known_encodings.npy'
 KNOWN_LABELS_PATH = 'known_labels.npy'
-
-# Create folders if they don't exist
-for folder in [UPLOAD_FOLDER, UPLOAD_FOLDER_2, SAVED_DATA_FOLDER]:
-    if not os.path.exists(folder):
-        os.makedirs(folder)
 
 ALLOWED_EXTENSIONS = {'jpg','jpeg','png'}
 
@@ -76,7 +70,7 @@ def validate_image(file):
 
     return True, filename
 
-def validate_upload_batch(files, destination_folder):
+def validate_upload_batch(files):
     if not files or all(not f.filename for f in files):
         return None, "No files selected.", 400
 
@@ -93,11 +87,6 @@ def validate_upload_batch(files, destination_folder):
 
         if filename in seen_filenames:
             return None, "Duplicate filenames detected.", 409
-
-        file_path = os.path.join(destination_folder, filename)
-
-        if os.path.exists(file_path):
-            return None, f"File '{filename}' already exists.", 409
 
         seen_filenames.add(filename)
         validated_files.append((f, filename))
@@ -119,123 +108,107 @@ def save_upload(file, destination_folder, filename):
     except FileExistsError:
         return None
 
-@facerecog.route('/upload', methods=['GET','POST'])
+@facerecog.route('/upload', methods=['GET', 'POST'])
 def upload_file():
     if request.method == 'GET':
         return render_template('face_detect.html')
 
-    files = request.files.getlist('files[]')
-    validated_files, error, status = validate_upload_batch(files, UPLOAD_FOLDER)
-
+    files, error, status = validate_upload_batch(request.files.getlist('files[]'))
     if error:
-        return jsonify({"error": error}), status
+        return jsonify(error=error), status
 
     features = []
-    labels = []
-    label_count = 0
+    failed = []
+    try:
+        with TemporaryDirectory(prefix='sort-memories-reference-') as folder:
+            for upload, filename in files:
+                try:
+                    path = save_upload(upload, folder, filename)
+                    image = face_recognition.load_image_file(path)
+                    locations = face_recognition.face_locations(image)
+                    if not locations:
+                        failed.append(filename)
+                        continue
+                    largest = max(locations, key=lambda box: (box[2] - box[0]) * (box[1] - box[3]))
+                    features.append(face_recognition.face_encodings(image, [largest])[0])
+                except Exception:
+                    facerecog.logger.exception("Could not process reference image %s", filename)
+                    failed.append(filename)
+        if features:
+            np.save(KNOWN_ENCODINGS_PATH, features)
+            np.save(KNOWN_LABELS_PATH, range(1, len(features) + 1))
+    except Exception:
+        facerecog.logger.exception("Could not complete reference upload")
+        return jsonify(error="Could not save the reference batch. Please try again."), 500
 
-    print("encoding faces from 'uploads' folder")
+    if not features:
+        return jsonify(error="No reference faces could be prepared: " + ", ".join(failed)), 422
 
-    for f, filename in validated_files:
-        file_path = save_upload(f, UPLOAD_FOLDER, filename)
+    message = f"Prepared {len(features)} reference image(s)."
+    if failed:
+        message += " Could not use: " + ", ".join(failed) + "."
+    return jsonify(message=message, next_url=url_for("facerecog_process"))
 
-        if file_path is None:
-           return jsonify({"error": f"File '{filename}' already exists."
-        }), 409
 
-        image = face_recognition.load_image_file(file_path)
-        face_locations = face_recognition.face_locations(image)
-
-        if len(face_locations) > 0:
-                # Pick largest face by area
-                face_locations = sorted(face_locations, key=lambda loc: (loc[2]-loc[0])*(loc[1]-loc[3]), reverse=True)
-                top, right, bottom, left = face_locations[0]
-                face_encoding = face_recognition.face_encodings(image, [face_locations[0]])[0]
-
-                features.append(face_encoding)
-                label_count += 1
-                labels.append(label_count)
-
-    if len(features) > 0:
-        np.save(KNOWN_ENCODINGS_PATH, features)
-        np.save(KNOWN_LABELS_PATH, labels)
-        print(f"Saved {len(features)} face encodings.")
-    else:
-        print("No faces found in the 'uploads' folder.")
-
-    shutil.rmtree(UPLOAD_FOLDER)
-    os.makedirs(UPLOAD_FOLDER, exist_ok=True)
-
-    return redirect(url_for("facerecog_process"))
-
-@facerecog.route('/recog', methods=['GET','POST'])
+@facerecog.route('/recog', methods=['GET', 'POST'])
 def facerecog_process():
     if request.method == 'GET':
         return render_template('face_recog.html')
 
-    files = request.files.getlist('files[]')
-    validated_files, error, status = validate_upload_batch(files, UPLOAD_FOLDER_2)
-
+    files, error, status = validate_upload_batch(request.files.getlist('files[]'))
     if error:
-        return jsonify({"error": error}), status
+        return jsonify(error=error), status
 
     if not os.path.exists(KNOWN_ENCODINGS_PATH) or not os.path.exists(KNOWN_LABELS_PATH):
-        return jsonify({
-            "error": "No known faces uploaded. Please upload reference images first."
-        }), 400
+        return jsonify(error="No known faces uploaded. Please upload reference images first."), 400
 
-    known_encodings = np.load(KNOWN_ENCODINGS_PATH, allow_pickle=True)
-    known_labels = np.load(KNOWN_LABELS_PATH, allow_pickle=True)
-    print(known_labels)
+    saved = 0
+    skipped = 0
+    failed = []
+    try:
+        known_encodings = np.load(KNOWN_ENCODINGS_PATH, allow_pickle=True)
+        known_labels = np.load(KNOWN_LABELS_PATH, allow_pickle=True)
+        os.makedirs(SAVED_DATA_FOLDER, exist_ok=True)
+        with TemporaryDirectory(prefix='sort-memories-group-', dir=SAVED_DATA_FOLDER) as folder:
+            for upload, filename in files:
+                try:
+                    path = save_upload(upload, folder, filename)
+                    image = face_recognition.load_image_file(path)
+                    locations = face_recognition.face_locations(image)
+                    if not locations:
+                        continue
+                    matched = 0
+                    for encoding in face_recognition.face_encodings(image, locations):
+                        matches = face_recognition.compare_faces(known_encodings, encoding, tolerance=0.6)
+                        distances = face_recognition.face_distance(known_encodings, encoding)
+                        if any(matches) and min(distances) < 0.5:
+                            matched += 1
 
-    for f, filename in validated_files:
-        file_path = save_upload(f, UPLOAD_FOLDER_2, filename)
+                    if set(range(1, matched + 1)) == set(known_labels):
+                        result = os.path.join(SAVED_DATA_FOLDER, filename)
+                        try:
+                            os.link(path, result)
+                        except FileExistsError:
+                            skipped += 1
+                        else:
+                            saved += 1
+                except Exception:
+                    facerecog.logger.exception("Could not process group image %s", filename)
+                    failed.append(filename)
+    except Exception:
+        facerecog.logger.exception("Could not complete group upload")
+        return jsonify(error="Could not process the group batch. Please try again."), 500
 
-        if file_path is None:
-            return jsonify({"error": f"File '{filename}' already exists."
-         }), 409
+    if len(failed) == len(files):
+        return jsonify(error="Could not process: " + ", ".join(failed) + "."), 422
 
-        if os.path.isfile(file_path):
-            try:
-                image = face_recognition.load_image_file(file_path)
-                face_locations = face_recognition.face_locations(image)
+    message = f"Saved {saved} matching photo(s)."
+    if skipped:
+        message += f" Kept {skipped} existing result(s) with the same name."
+    if failed:
+        message += " Could not process: " + ", ".join(failed) + "."
+    return jsonify(message=message)
 
-                 # matched_labels = set()
-                l=[]
-                c = 0  #counter for matched faces
-
-                if len(face_locations) > 0:
-                    face_enc = face_recognition.face_encodings(image, face_locations)
-
-                    for face_encoding, (top, right, bottom, left) in zip(face_enc, face_locations):
-                    # Compare against known encodings
-                        matches = face_recognition.compare_faces(known_encodings, face_encoding, tolerance=0.6)
-                        distances = face_recognition.face_distance(known_encodings, face_encoding)
-
-                        if True in matches:
-                            best_match_index = np.argmin(distances)
-                            # Check distance threshold for the best match
-                            if distances[best_match_index] < 0.5:
-                                #matched_labels.add(known_labels[best_match_index])
-                                c += 1
-                                l.append(c)
-                                print(f"Match found for {filename}: " f"Label {known_labels[best_match_index]}")
-
-                # Save the image only if both known faces are detected
-                #required_labels = {1, 2}
-                if set(l) == set(known_labels):
-                    saved_path = os.path.join(SAVED_DATA_FOLDER, filename)
-
-                    if not os.path.exists(saved_path):
-                        shutil.copy(file_path, saved_path)
-                        print(f"Image saved: {filename}")
-                    else:
-                        print(f"Result already exists: {filename}")
-
-            except Exception as e:
-                print(f"Error processing file {file_path}: {e}")
-
-    return redirect(url_for("facerecog_process"))
 
 @facerecog.errorhandler(413)
 def request_entity_too_large(error):
