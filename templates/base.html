@@ -18,41 +18,29 @@
     </style>
 </head>
 <body>
-
 <h2>{% block heading %}Upload Files{% endblock %}</h2>
-
 <div id="dropZone">
     {% block drop_zone_text %}Drag and drop files here or click to upload{% endblock %}
 </div>
-
-<p id="uploadMessage" role="alert" aria-live="polite"></p>
-
+<p id="uploadMessage" role="status" aria-live="polite"></p>
 <input type="file" id="fileInput" style="display: none;" multiple>
-
 {% block scripts %}
 <script>
-    // Select elements
     const dropZone = document.getElementById('dropZone');
     const fileInput = document.getElementById('fileInput');
+    const uploadMessage = document.getElementById('uploadMessage');
 
-    // Click to trigger file selection
     dropZone.addEventListener('click', () => fileInput.click());
-
-    // Handle file input change (manual selection)
     fileInput.addEventListener('change', (event) => {
         handleFiles(event.target.files);
     });
-
-    // Handle drag and drop files
     dropZone.addEventListener('dragover', (event) => {
         event.preventDefault();
         dropZone.classList.add('dragover');
     });
-
-    dropZone.addEventListener('dragleave', (event) => {
+    dropZone.addEventListener('dragleave', () => {
         dropZone.classList.remove('dragover');
     });
-
     dropZone.addEventListener('drop', (event) => {
         event.preventDefault();
         dropZone.classList.remove('dragover');
@@ -60,49 +48,39 @@
     });
 
     async function handleFiles(files) {
-    if (!files || files.length === 0) {
-        return;
-    }
+        if (!files || files.length === 0) return;
+        uploadMessage.textContent = 'Uploading...';
+        const formData = new FormData();
+        for (const file of files) formData.append('files[]', file);
+        fileInput.value = '';
 
-    uploadMessage.textContent = 'Uploading...';
-
-    const formData = new FormData();
-
-    for (let i = 0; i < files.length; i++) {
-        formData.append('files[]', files[i]);
-    }
-
-    try {
-        const response = await fetch(
-            "{% block fetch_url %}/upload{% endblock %}",
-            {
+        try {
+            const response = await fetch("{% block fetch_url %}/upload{% endblock %}", {
                 method: 'POST',
                 body: formData
+            });
+            if (response.redirected) {
+                window.location.href = response.url;
+                return;
             }
-        );
-
-        if (response.redirected) {
-            window.location.href = response.url;
-            return;
+            const result = await response.json();
+            if (!response.ok) {
+                uploadMessage.textContent = result.error || 'Upload failed. Please try again.';
+                return;
+            }
+            uploadMessage.textContent = result.message || 'Upload completed successfully.';
+            if (result.next_url) {
+                const link = document.createElement('a');
+                link.href = result.next_url;
+                link.textContent = 'Continue to group photos';
+                uploadMessage.append(' ', link);
+            }
+        } catch (error) {
+            uploadMessage.textContent = 'Something went wrong while uploading. Please try again.';
+            console.error('Upload error:', error);
         }
-
-        const result = await response.json();
-
-        if (!response.ok) {
-            alert(result.error || 'Upload failed. Please try again.');
-            return;
-        }
-
-        uploadMessage.textContent =
-            result.message || 'Upload completed successfully.';
-
-    } catch (error) {
-        alert('Something went wrong while uploading. Please try again.');
-        console.error('Upload error:', error);
     }
-}
 </script>
 {% endblock %}
-
 </body>
 </html>
