@@ -1,6 +1,16 @@
-{% extends "base.html" %}
-
-{% block title %}Face Recognition{% endblock %}
-{% block heading %}Upload the images for face recognition{% endblock %}
-{% block drop_zone_text %}Drag and drop images for recognition here or click to upload{% endblock %}
-{% block fetch_url %}/recog{% endblock %}
+{% extends "base.html" %} 
+{% block title %}Sort photos{% endblock %} 
+{% block heading %}Sort your photos{% endblock %} 
+{% block intro %}Upload group photos{% endblock %} 
+{% block drop_zone_text %}Drop photos here, or choose files{% endblock %} 
+{% block submit_label %}Sort photos{% endblock %} 
+{% block fetch_url %}/recog{% endblock %} 
+{% block notice %}
+    {% if not has_people %}
+        <div class="notice" role="alert">
+            <strong>No people added yet</strong>
+            <p>Add people before sorting your photos.</p>
+            <a href="{{ url_for('upload_file') }}">Add people</a>
+        </div>
+    {% endif %}
+{% endblock %}
