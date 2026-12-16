@@ -1,14 +1,21 @@
-{% extends "base.html" %}
-
-{% block title %}Face Recognition{% endblock %}
-{% block heading %}Upload the images for face recognition{% endblock %}
-{% block drop_zone_text %}Drag and drop images for recognition here or click to upload{% endblock %}
-{% block fetch_url %}/recog{% endblock %}
-
-{% block content %}
-{% if people %}
-    {{ super() }}
-    <p>Enrolled people · {{ people.values() | join(', ') }}</p>
-{% endif %}
-<a href="{{ url_for('upload_file') }}">Manage people</a>
+{% extends "base.html" %} 
+{% block title %}Sort photos{% endblock %} 
+{% block heading %}Sort your photos{% endblock %} 
+{% block intro %}Upload group photos{% endblock %} 
+{% block drop_zone_text %}Drop photos here, or choose files{% endblock %} 
+{% block submit_label %}Sort photos{% endblock %} 
+{% block fetch_url %}/recog{% endblock %} 
+{% block notice %}
+    {% if people %}
+        <p class="notice">Enrolled people · {{ people.values() | join(', ') }}<br>
+            <a href="{{ url_for('upload_file') }}">Manage people</a>
+        </p>
+    {% else %}
+        <div class="notice" role="alert">
+            <strong>No people added yet</strong>
+            <p>Add people before sorting your photos.</p>
+            <a href="{{ url_for('upload_file') }}">Add people</a>
+        </div>
+    {% endif %}
 {% endblock %}
+{% block locked %}{{ 'false' if people else 'true' }}{% endblock %}

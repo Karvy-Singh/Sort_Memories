@@ -64,6 +64,19 @@ class EnrollmentTests(unittest.TestCase):
         page = self.client.get("/recog").get_data(as_text=True)
         self.assertIn("Rahul, Aman", page)
 
+    def test_home_counts_people_and_links_to_kept_photos(self):
+        self.assertIn(b"Add people first", self.client.get("/").data)
+        self.submit("create", [b"a", b"b"], name="Aman")
+        home = self.client.get("/").data
+        self.assertIn(b'<p class="number">1</p>', home)
+        self.assertNotIn(b"Add people first", home)
+        result = self.client.post("/recog", data={"files[]": (photo(b"b"), "group.png")})
+        self.assertEqual(result.get_json()["saved"], 1)
+        self.assertIn(b"/saved/group.png", self.client.get("/").data)
+        self.assertEqual(self.client.get("/saved/group.png").data, photo(b"b").getvalue())
+        self.submit("remove", person_id=1, confirm="yes")
+        self.assertIn(b"Add people first", self.client.get("/").data)
+
     def test_concurrent_additions(self):
         self.submit("create", [b"a"], name="Aman")
 

@@ -1,54 +1,57 @@
 {% extends "base.html" %}
-
-{% block title %}Face Detection{% endblock %}
-{% block heading %}Upload the images for individual face detection{% endblock %}
-{% block drop_zone_text %}Drag and drop images for face detection here or click to upload{% endblock %}
-{% block fetch_url %}/upload{% endblock %}
+{% block title %}Add people{% endblock %}
+{% block heading %}Add the people to look for{% endblock %}
+{% block intro %}Add one person at a time. Choose one or more photos showing only their face.{% endblock %}
+{% set editing = selected in people %}
 
 {% macro confirm_button(action, label, question) %}
-    <button type="button" onclick="this.nextElementSibling.showModal()">{{ label }}</button>
-    <dialog>
+    <button type="button" class="quiet" onclick="this.nextElementSibling.showModal()">{{ label }}</button>
+    <dialog class="picker" aria-label="{{ label }}">
         <p>{{ question }}</p>
         <input type="hidden" name="confirm" value="yes">
-        <button type="button" onclick="this.closest('dialog').close()">Cancel</button>
-        <button name="action" value="{{ action }}" formnovalidate>Confirm</button>
+        <button type="button" class="quiet" onclick="this.closest('dialog').close()">Cancel</button>
+        <button class="primary" name="action" value="{{ action }}" formnovalidate>Confirm</button>
     </dialog>
 {% endmacro %}
 
-{% block content %}
+{% block submit_button %}
+    <button class="primary" id="submitBtn" name="action" value="{{ 'add' if editing else 'create' }}" disabled>
+        {{ 'Add photos' if editing else 'Add person' }}
+    </button>
+    {% if editing %}
+        {{ confirm_button('replace', 'Replace photos', 'Replace all photos for ' ~ people[selected] ~ '?') }}
+    {% endif %}
+{% endblock %}
+
+{% block page_content %}
 {% if data and data.legacy %}
     <form method="post">
         <p>Import saved faces to edit people or add photos. The original files will be kept.</p>
-        <button name="action" value="import">Import existing references</button>
+        <button class="primary" name="action" value="import">Import existing references</button>
     </form>
 {% elif data %}
-    {% set editing = selected in people %}
     <form method="post" enctype="multipart/form-data">
         {% if editing %}
             <p>{{ people[selected] }} · <a href="{{ url_for('upload_file') }}">New person</a></p>
         {% else %}
-            <p><label>Name <input name="name" required maxlength="80"></label></p>
+            <p><label>Name <input class="name-field" name="name" required maxlength="80"></label></p>
         {% endif %}
         {{ super() }}
-        {% if editing %}
-            <button name="action" value="add">Add photos</button>
-            {{ confirm_button('replace', 'Replace photos', 'Replace all photos for ' ~ people[selected] ~ '?') }}
-        {% else %}
-            <button name="action" value="create">Add person</button>
-        {% endif %}
     </form>
     {% if editing %}
-        <form method="post">
-            <input name="name" aria-label="Name" required maxlength="80" value="{{ data.names[selected] }}">
-            <button name="action" value="rename">Rename</button>
+        <form method="post" class="rename">
+            <label>Name
+                <input class="name-field" name="name" required maxlength="80" value="{{ data.names[selected] }}">
+            </label>
+            <button class="primary" name="action" value="rename">Rename</button>
             {{ confirm_button('remove', 'Remove person', 'Remove ' ~ people[selected] ~ ' and all their photos?') }}
         </form>
     {% endif %}
 {% endif %}
 
 {% if people %}
-    <p>Enrolled people</p>
-    <ul>
+    <h2>Enrolled people</h2>
+    <ul class="people">
         {% for person_id, name in people.items() %}
             <li>{{ name }} · {{ counts[person_id] }} photo{{ 's' if counts[person_id] != 1 }}
                 {% if not data.legacy %}
@@ -57,6 +60,16 @@
             </li>
         {% endfor %}
     </ul>
-    <a href="{{ url_for('facerecog_process') }}">Continue to recognition</a>
+    <a class="next" href="{{ url_for('facerecog_process') }}">Continue to recognition</a>
 {% endif %}
+{% endblock %}
+
+{% block scripts %}
+    {% if data and not data.legacy %}{{ super() }}{% endif %}
+{% endblock %}
+
+{% block submit_handler %}
+    submitBtn.form.addEventListener('formdata', event => {
+        selected.forEach(file => event.formData.append('files[]', file));
+    });
 {% endblock %}

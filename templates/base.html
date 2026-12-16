@@ -1,128 +1,560 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="plaid">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}File Upload{% endblock %}</title>
+    <title>{% block title %}Sort Memories{% endblock %} · Sort Memories</title>
+    <script>
+        /* Apply the saved style before the page paints (no flash). */
+        (function () {
+            var style = 'plaid', chosen = false;
+            try {
+                var t = localStorage.getItem('sm-style');
+                if (t === 'plaid' || t === 'blue' || t === 'candy') { style = t; chosen = true; }
+            } catch (e) {}
+            var root = document.documentElement;
+            root.setAttribute('data-theme', style);
+            if (!chosen) root.setAttribute('data-first', '1');
+        })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,400..700,100,1&family=Nunito:wght@400;600;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        #dropZone {
-            border: 2px dashed #ccc;
-            padding: 20px;
-            width: 300px;
-            text-align: center;
-            cursor: pointer;
+        /* ---------- Palette ----------
+           One pastel theme. Variable names are kept from the original
+           (--green = main button colour, --rose = accent). The extra
+           pastels (--blue, --yellow, --mint, --lilac) are used for tape,
+           cards and the logo so the page has more colour. */
+        :root {
+            --bg: #fdf0f3;
+            --surface: #ffffff;
+            --paper: #ffffff;
+            --tint: #fbe1e8;
+            --ink: #17382b;
+            --muted: #5d6e65;
+            --line: #ecd0d8;
+            --green: #2c7a58;
+            --green-ink: #ffffff;
+            --rose: #e2557f;
+            --rose-ink: #ffffff;
+            --rose-deep: #b3285a;
+            --blue: #8ec5f0;
+            --blue-soft: #e3f1fc;
+            --blue-deep: #2d6ea6;
+            --yellow: #f7d86a;
+            --yellow-soft: #fff4c9;
+            --mint: #9fdcc0;
+            --mint-soft: #dff5ea;
+            --lilac: #c9b6f0;
+            --lilac-soft: #efe8fb;
+            --bad: #b42318;
+            --shadow: 0 1px 2px rgba(23, 56, 43, .12), 0 4px 12px rgba(23, 56, 43, .08);
+            --stamp-shadow: drop-shadow(0 2px 3px rgba(23, 56, 43, .25));
+            --pat-plaid: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='80'%20height='80'%3E%3Crect%20width='80'%20height='80'%20fill='%23fffdf0'/%3E%3Crect%20x='0'%20width='24'%20height='80'%20fill='%23f6cfd8'%20opacity='.55'/%3E%3Crect%20x='44'%20width='10'%20height='80'%20fill='%23cfe0f1'%20opacity='.7'/%3E%3Crect%20y='0'%20width='80'%20height='24'%20fill='%23f6cfd8'%20opacity='.55'/%3E%3Crect%20y='44'%20width='80'%20height='10'%20fill='%23cfe0f1'%20opacity='.7'/%3E%3Crect width='100%25' height='100%25' fill='%23ffffff' opacity='.6'/%3E%3C/svg%3E");
+            --pat-blue: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='32'%20height='32'%3E%3Crect%20width='32'%20height='32'%20fill='%23f3f0e8'/%3E%3Crect%20x='3'%20width='13'%20height='32'%20fill='%23bfd2e3'/%3E%3Crect%20x='3'%20width='1'%20height='32'%20fill='%23a7bed5'/%3E%3Crect%20x='15'%20width='1'%20height='32'%20fill='%23a7bed5'/%3E%3Crect width='100%25' height='100%25' fill='%23ffffff' opacity='.6'/%3E%3C/svg%3E");
+            --pat-candy: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='120'%20height='20'%3E%3Crect%20width='120'%20height='20'%20fill='%23fffefa'/%3E%3Crect%20x='0'%20width='14'%20height='20'%20fill='%23bfe0f5'/%3E%3Crect%20x='22'%20width='10'%20height='20'%20fill='%23f8d4cf'/%3E%3Crect%20x='34'%20width='2'%20height='20'%20fill='%23ee9a90'/%3E%3Crect%20x='44'%20width='16'%20height='20'%20fill='%23f5e2a0'/%3E%3Crect%20x='64'%20width='2'%20height='20'%20fill='%23b6c96a'/%3E%3Crect%20x='72'%20width='12'%20height='20'%20fill='%23bfe0f5'/%3E%3Crect%20x='88'%20width='2'%20height='20'%20fill='%237fa9cf'/%3E%3Crect%20x='94'%20width='10'%20height='20'%20fill='%23f8d4cf'/%3E%3Crect%20x='108'%20width='2'%20height='20'%20fill='%23efb27a'/%3E%3Crect width='100%25' height='100%25' fill='%23ffffff' opacity='.7'/%3E%3C/svg%3E");
+            --pattern: var(--pat-plaid);
+            --logo-a: #f4a3b8; --logo-b: #8ec5f0;
+            --pattern-size: 80px 80px;
+            color-scheme: light;
+            --font: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+            --display: "Fraunces", Georgia, "Times New Roman", serif;
+            --hand: "Quicksand", "Nunito", sans-serif;
         }
-        #dropZone.dragover {
-            border-color: green;
+
+        html[data-theme="blue"] {
+            --pattern: var(--pat-blue); --pattern-size: 32px 32px;
+            --logo-a: #7fa9cf; --logo-b: #f0b99a;
+            --bg: #eef3f8; --tint: #dcebfa; --line: #c5daee;
+            --ink: #16304a; --muted: #566b80;
+            --green: #2d6ea6; --rose: #cf5f42; --rose-deep: #a8432a;
         }
+        html[data-theme="candy"] {
+            --pattern: var(--pat-candy); --pattern-size: 120px 20px;
+            --logo-a: #f5d36a; --logo-b: #f19a90;
+            --bg: #fffbf0; --tint: #fdeccf; --line: #edd9b4;
+            --ink: #33384a; --muted: #6b6f7d;
+            --green: #3b7fa8; --rose: #d65a4a; --rose-deep: #a8392b;
+        }
+
+        * { box-sizing: border-box; }
+        html { min-height: 100%; background-color: var(--bg); background-image: var(--pattern); background-size: var(--pattern-size); }
+        body {
+            margin: 0; font-family: var(--font); font-size: 1.0625rem;
+            line-height: 1.55; color: var(--ink);
+        }
+        a { color: var(--rose-deep); }
+        code { background: var(--tint); padding: 0.05em 0.35em; border-radius: 4px; font-size: 0.9em; }
+        .wrap { max-width: 44rem; margin: 0 auto; padding: 0 1.25rem; }
+
+        header { background: var(--surface); border-bottom: 2px solid var(--line); }
+        header .wrap {
+            display: flex; justify-content: space-between; align-items: center;
+            gap: 1rem; flex-wrap: wrap; padding-top: 0.875rem; padding-bottom: 0.875rem;
+        }
+        .brand {
+            display: flex; align-items: center; gap: 0.6rem;
+            font-family: var(--display); font-weight: 600; font-size: 1.25rem; color: var(--ink); text-decoration: none;
+        }
+        .mark { position: relative; width: 28px; height: 20px; flex: none; }
+        .mark i { position: absolute; top: 0; width: 20px; height: 20px; border-radius: 50%; }
+        .mark i:first-child { left: 0; background: var(--logo-a); }
+        .mark i:last-child { left: 8px; background: var(--logo-b); mix-blend-mode: multiply; opacity: .9; }
+
+        nav { display: flex; flex-wrap: wrap; gap: 0.25rem; padding: 0.25rem; background: var(--bg); border-radius: 999px; }
+        nav a {
+            color: var(--muted); text-decoration: none; font-weight: 500; font-size: 0.9375rem;
+            padding: 0.4rem 1rem; border-radius: 999px;
+        }
+        nav a:hover { color: var(--ink); }
+        nav a[aria-current="page"] { background: var(--green); color: var(--green-ink); }
+        nav a:focus-visible { outline: 2px solid var(--rose); outline-offset: 2px; }
+        nav a:nth-child(1):hover { background: var(--blue-soft); }
+        nav a:nth-child(2):hover { background: var(--mint-soft); }
+        nav a:nth-child(3):hover { background: var(--lilac-soft); }
+        nav a:nth-child(1)[aria-current="page"] { background: var(--blue); color: var(--ink); }
+        nav a:nth-child(2)[aria-current="page"] { background: var(--mint); color: var(--ink); }
+        nav a:nth-child(3)[aria-current="page"] { background: var(--lilac); color: var(--ink); }
+
+        main { padding: 2.25rem 0 4rem; }
+        main > .wrap {
+            background: color-mix(in srgb, var(--surface) 95%, transparent);
+            border: 1px solid var(--line); border-radius: 22px;
+            padding-top: 2.25rem; padding-bottom: 2.5rem;
+        }
+        @media (max-width: 46rem) { main > .wrap { margin: 0 0.75rem; } }
+        h1 {
+            font-family: var(--display); font-size: clamp(2.125rem, 6vw, 3.25rem); line-height: 1.05;
+            font-weight: 600; letter-spacing: -0.01em; margin: 0 0 0.875rem;
+        }
+        h1::after {
+            content: ""; display: block; width: 5.5rem; height: 12px; margin-top: 0.5rem;
+            background: var(--rose);
+            -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='12' viewBox='0 0 88 12'%3E%3Cpath d='M2 6 Q9 0 16 6 T30 6 T44 6 T58 6 T72 6 T86 6' fill='none' stroke='black' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='12' viewBox='0 0 88 12'%3E%3Cpath d='M2 6 Q9 0 16 6 T30 6 T44 6 T58 6 T72 6 T86 6' fill='none' stroke='black' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat;
+        }
+        .intro { font-family: var(--hand); font-size: 1.5rem; line-height: 1.3; color: var(--muted); margin: 0 0 2rem; max-width: 36rem; }
+
+        .tape { position: relative; }
+        .tape::before, #status:not(:empty)::before, .notice::before {
+            content: ""; position: absolute; top: -0.8rem; left: 50%; width: 5.5rem; height: 1.5rem;
+            transform: translateX(-50%) rotate(-3deg); pointer-events: none;
+            background: repeating-linear-gradient(45deg,
+                color-mix(in srgb, var(--tc, var(--rose)) 60%, transparent) 0 6px,
+                color-mix(in srgb, var(--tc, var(--rose)) 38%, transparent) 6px 12px);
+            box-shadow: 0 1px 2px rgba(0, 0, 0, .12);
+        }
+        .tape.t-blue { --tc: var(--blue); }
+        .tape.t-yellow { --tc: var(--yellow); }
+        .tape.t-mint { --tc: var(--mint); }
+        .tape.t-lilac { --tc: var(--lilac); }
+        #status:not(:empty) { --tc: var(--yellow); }
+        .notice { --tc: var(--lilac); }
+
+        .stamp {
+            background: var(--paper); padding: 0.875rem 0.875rem 0.5rem;
+            -webkit-mask:
+                linear-gradient(#000 0 0) 50% 50% / calc(100% - 10px) calc(100% - 10px) no-repeat,
+                radial-gradient(circle 3.5px at 50% 0, #0000 98%, #000) 0 0 / 10px 5px round no-repeat,
+                radial-gradient(circle 3.5px at 50% 100%, #0000 98%, #000) 0 100% / 10px 5px round no-repeat,
+                radial-gradient(circle 3.5px at 0 50%, #0000 98%, #000) 0 0 / 5px 10px no-repeat round,
+                radial-gradient(circle 3.5px at 100% 50%, #0000 98%, #000) 100% 0 / 5px 10px no-repeat round;
+            mask:
+                linear-gradient(#000 0 0) 50% 50% / calc(100% - 10px) calc(100% - 10px) no-repeat,
+                radial-gradient(circle 3.5px at 50% 0, #0000 98%, #000) 0 0 / 10px 5px round no-repeat,
+                radial-gradient(circle 3.5px at 50% 100%, #0000 98%, #000) 0 100% / 10px 5px round no-repeat,
+                radial-gradient(circle 3.5px at 0 50%, #0000 98%, #000) 0 0 / 5px 10px no-repeat round,
+                radial-gradient(circle 3.5px at 100% 50%, #0000 98%, #000) 100% 0 / 5px 10px no-repeat round;
+        }
+        .stamp img {
+            display: block; width: 100%; aspect-ratio: 1; object-fit: cover;
+            border-radius: 2px; background: var(--line); outline: 1px solid var(--line);
+        }
+
+        .notice {
+            position: relative; margin: 0 0 1.5rem; padding: 0.875rem 1.125rem; border-radius: 10px;
+            background: var(--lilac-soft); border: 1px solid var(--lilac);
+        }
+
+        .drop {
+            display: flex; flex-direction: column; align-items: center; gap: 0.25rem;
+            padding: 2.75rem 1.5rem; text-align: center; cursor: pointer; font-weight: 600;
+            border: 2px dashed var(--blue-deep); border-radius: 16px; background: var(--blue-soft);
+            transition: border-color .15s, background-color .15s;
+        }
+        .drop svg { width: 40px; height: 40px; color: var(--blue-deep); margin-bottom: 0.5rem; }
+        .drop:hover { background: color-mix(in srgb, var(--blue) 30%, var(--blue-soft)); }
+        .drop.dragover { border-color: var(--rose); background: var(--lilac-soft); }
+        .drop.locked { opacity: .5; cursor: not-allowed; }
+        .drop:focus-within { outline: 3px solid var(--rose); outline-offset: 3px; }
+        .drop > span { font-family: var(--hand); font-size: 1.5rem; line-height: 1.2; font-weight: 600; }
+        .drop small { font-weight: 400; color: var(--muted); }
+        .sr-only {
+            position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+            overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+        }
+
+        .files {
+            list-style: none; margin: 2rem 0 0; padding: 0;
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 1.5rem 1rem;
+        }
+        .files:empty { display: none; }
+        .files li { position: relative; transform: rotate(-1.2deg); filter: var(--stamp-shadow); }
+        .files li:nth-child(even) { transform: rotate(1.2deg); }
+        .files li::before {
+            content: ""; position: absolute; top: -0.45rem; left: 50%; width: 3rem; height: 1rem; z-index: 1;
+            transform: translateX(-50%) rotate(-4deg); pointer-events: none;
+            background: color-mix(in srgb, var(--tc, var(--rose)) 60%, transparent);
+        }
+        .files li:nth-child(4n+1) { --tc: var(--rose); --paper: var(--tint); }
+        .files li:nth-child(4n+2) { --tc: var(--blue); --paper: var(--blue-soft); }
+        .files li:nth-child(4n+3) { --tc: var(--yellow); --paper: var(--yellow-soft); }
+        .files li:nth-child(4n)   { --tc: var(--mint); --paper: var(--mint-soft); }
+        .files .cap {
+            display: block; margin-top: 0.375rem; font-family: var(--hand); font-size: 1.125rem; line-height: 1.2; color: var(--muted);
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .files .remove {
+            position: absolute; top: -0.5rem; right: -0.5rem; width: 1.625rem; height: 1.625rem;
+            padding: 0; border-radius: 50%; border: 0; background: var(--rose); color: var(--rose-ink);
+            font-size: 1rem; line-height: 1; box-shadow: var(--shadow);
+        }
+        .count { font-family: var(--hand); font-size: 1.3rem; color: var(--muted); margin: 1.5rem 0 0; }
+
+        .name-field {
+            font: inherit; color: var(--ink); background: var(--paper); border: 2px solid var(--line);
+            padding: 0.65rem 1rem; border-radius: 12px; width: 100%; margin: 0.4rem 0 1rem;
+        }
+        .rename { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+        .notice a, .people a { display: inline-block; }
+        .people { padding-left: 1.25rem; }
+        .notice, .people, form { overflow-wrap: anywhere; }
+        .people li { margin-top: 0.5rem; }
+        .actions { display: flex; gap: 0.75rem; margin-top: 1.5rem; align-items: center; flex-wrap: wrap; }
+        button { font: inherit; cursor: pointer; }
+        button:focus-visible { outline: 3px solid var(--rose); outline-offset: 2px; }
+        .primary, .quiet { font-weight: 600; padding: 0.75rem 1.5rem; border-radius: 999px; border: 2px solid transparent; }
+        .primary { background: var(--green); color: var(--green-ink); }
+        .primary:hover:not(:disabled) { filter: brightness(1.08); }
+        .primary:disabled { opacity: .4; cursor: not-allowed; }
+        .quiet { background: none; color: var(--ink); border-color: var(--line); }
+        .quiet:hover { border-color: var(--rose); }
+
+        #status:empty { display: none; }
+        #status {
+            position: relative; margin-top: 2.5rem; padding: 1.25rem 1.5rem; background: var(--mint-soft);
+            border: 1px solid var(--mint); border-radius: 16px; box-shadow: var(--shadow);
+        }
+        .summary { font-family: var(--display); font-size: 1.375rem; font-weight: 600; margin: 0 0 0.75rem; }
+        .summary.error { color: var(--bad); }
+        .results { list-style: none; margin: 0; padding: 0; }
+        .results li {
+            display: grid; grid-template-columns: 1fr auto; gap: 0 1rem;
+            padding: 0.625rem 0; border-top: 1px solid var(--line);
+        }
+        .results .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .tag { font-size: 0.875rem; font-weight: 600; }
+        .tag.saved, .tag.ok { color: var(--green); }
+        .tag.no_match { color: var(--muted); }
+        .tag.skipped { color: var(--bad); }
+        .reason { grid-column: 1 / -1; color: var(--muted); font-size: 0.875rem; }
+        .next {
+            display: inline-block; margin-top: 1rem; font-weight: 600; text-decoration: none;
+            background: var(--rose); color: var(--rose-ink); padding: 0.65rem 1.25rem; border-radius: 999px;
+        }
+        .next:hover { filter: brightness(1.06); }
+        @media (prefers-reduced-motion: no-preference) {
+            .primary, .next { transition: transform .15s; }
+            .primary:hover:not(:disabled), .next:hover { transform: rotate(-1.5deg) scale(1.03); }
+        }
+        .next:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+
+        @media (max-width: 30rem) {
+            main { padding-top: 1.25rem; }
+            .drop { padding: 2rem 1rem; }
+            nav { border-radius: 18px; }
+            nav a { padding: 0.4rem 0.75rem; }
+        }
+
+        .style-btn {
+            font-family: var(--hand); font-weight: 700; font-size: 1rem; line-height: 1;
+            padding: 0.5rem 0.9rem; border-radius: 999px; color: var(--ink);
+            background: var(--yellow-soft); border: 2px solid var(--yellow);
+        }
+        .style-btn:hover { background: var(--yellow); }
+        dialog.picker {
+            width: calc(100% - 2rem); max-width: 38rem; padding: 1.75rem 1.5rem 1.5rem;
+            border: 2px solid var(--line); border-radius: 20px;
+            background: var(--surface); color: var(--ink); box-shadow: var(--shadow);
+        }
+        dialog.picker::backdrop { background: rgba(23, 56, 43, .4); }
+        .picker h2 { font-family: var(--display); font-weight: 600; font-size: 1.75rem; line-height: 1.1; margin: 0 0 0.25rem; }
+        .picker p { font-family: var(--hand); font-size: 1.25rem; line-height: 1.3; color: var(--muted); margin: 0 0 1.25rem; }
+        .picker-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+        .theme-card {
+            padding: 0.5rem; border-radius: 14px; background: var(--surface); color: var(--ink);
+            border: 2px solid var(--line); text-align: center;
+            font-family: var(--hand); font-weight: 700; font-size: 1.15rem;
+        }
+        .theme-card:hover { border-color: var(--rose); }
+        .theme-card[aria-pressed="true"] { border-color: var(--ink); }
+        .theme-card .pv { display: block; height: 5.5rem; border-radius: 8px; margin-bottom: 0.4rem; border: 1px solid var(--line); }
+        .pv-plaid { background-image: var(--pat-plaid); background-size: 56px 56px; }
+        .pv-blue  { background-image: var(--pat-blue);  background-size: 24px 24px; }
+        .pv-candy { background-image: var(--pat-candy); background-size: 84px 14px; }
+        .picker-foot { margin-top: 1.1rem; text-align: right; }
+        @media (max-width: 30rem) { .picker-grid { grid-template-columns: 1fr; } .theme-card .pv { height: 3.5rem; } }
     </style>
 </head>
 <body>
 
-<h2>{% block heading %}Upload Files{% endblock %}</h2>
+<header>
+    <div class="wrap">
+        <a class="brand" href="{{ url_for('index') }}"><span class="mark" aria-hidden="true"><i></i><i></i></span>Sort Memories</a>
+        <nav aria-label="Steps">
+            <a href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}aria-current="page"{% endif %}>Home</a>
+            <a href="{{ url_for('upload_file') }}" {% if request.endpoint == 'upload_file' %}aria-current="page"{% endif %}>Add people</a>
+            <a href="{{ url_for('facerecog_process') }}" {% if request.endpoint == 'facerecog_process' %}aria-current="page"{% endif %}>Sort photos</a>
+        </nav>
+        <button type="button" class="style-btn" id="styleBtn" aria-haspopup="dialog">Style</button>
+    </div>
+</header>
 
-{% for message in get_flashed_messages() %}
-    <p role="status">{{ message }}</p>
-{% endfor %}
+<main>
+    <div class="wrap">
+        <h1>{% block heading %}Upload photos{% endblock %}</h1>
+        <p class="intro">{% block intro %}{% endblock %}</p>
+        {% for message in get_flashed_messages() %}
+            <p class="notice" role="status">{{ message }}</p>
+        {% endfor %}
+        {% block notice %}{% endblock %}
 
-{% block content %}
-<div id="dropZone" tabindex="0" role="button">
-    {% block drop_zone_text %}Drag and drop files here or click to upload{% endblock %}
-</div>
+        {% block page_content %}
+        <label class="drop" id="dropZone">
+            <input type="file" id="fileInput" class="sr-only" accept=".jpg,.jpeg,.png,image/jpeg,image/png" multiple>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/>
+            </svg>
+            <span>{% block drop_zone_text %}Drop photos here, or choose files{% endblock %}</span>
+            <small>JPG or PNG</small>
+        </label>
 
-<p id="uploadMessage" role="alert" aria-live="polite"></p>
+        <ul class="files" id="fileList"></ul>
+        <p class="count" id="count" hidden></p>
 
-<input type="file" id="fileInput" name="files[]" accept="image/jpeg,image/png" style="display: none;" multiple>
+        <div class="actions">
+            {% block submit_button %}
+            <button type="button" class="primary" id="submitBtn" disabled>{% block submit_label %}Upload{% endblock %}</button>
+            {% endblock %}
+            <button type="button" class="quiet" id="clearBtn" hidden>Clear all</button>
+        </div>
+
+        <div id="status" role="status" aria-live="polite"></div>
+        {% endblock %}
+    </div>
+</main>
 
 {% block scripts %}
 <script>
-    // Select elements
+    const FETCH_URL = "{% block fetch_url %}/upload{% endblock %}";
+    const LOCKED = "{% block locked %}false{% endblock %}" === "true";
+    const ACTION_LABEL = document.getElementById('submitBtn').textContent;
+
     const dropZone = document.getElementById('dropZone');
     const fileInput = document.getElementById('fileInput');
+    const fileList = document.getElementById('fileList');
+    const countEl = document.getElementById('count');
+    const submitBtn = document.getElementById('submitBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const statusEl = document.getElementById('status');
 
-    // Click to trigger file selection
-    dropZone.addEventListener('click', () => fileInput.click());
+    let selected = [];
 
-    dropZone.addEventListener('keydown', event => {
-        if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            fileInput.click();
+    if (LOCKED) { fileInput.disabled = true; dropZone.classList.add('locked'); }
+
+    const isImage = (f) => /\.(jpe?g|png)$/i.test(f.name);
+
+    function addFiles(list) {
+        if (LOCKED) return;
+        for (const f of list) {
+            if (!isImage(f)) continue;
+            if (selected.some(s => s.name === f.name && s.size === f.size)) continue;
+            selected.push(f);
         }
-    });
+        render();
+    }
 
-    // Handle file input change (manual selection)
-    fileInput.addEventListener('change', (event) => {
-        handleFiles(event.target.files);
-    });
+    function render() {
+        fileList.replaceChildren();
+        selected.forEach((f, i) => {
+            const li = document.createElement('li');
+            const stamp = document.createElement('div');
+            stamp.className = 'stamp';
+            const img = document.createElement('img');
+            img.alt = '';
+            img.src = URL.createObjectURL(f);
+            img.onload = () => URL.revokeObjectURL(img.src);
+            const cap = document.createElement('span');
+            cap.className = 'cap';
+            cap.textContent = f.name;
+            stamp.append(img, cap);
+            const rm = document.createElement('button');
+            rm.type = 'button';
+            rm.className = 'remove';
+            rm.textContent = '×';
+            rm.setAttribute('aria-label', 'Remove ' + f.name);
+            rm.addEventListener('click', () => { selected.splice(i, 1); render(); });
+            li.append(stamp, rm);
+            fileList.append(li);
+        });
+        const n = selected.length;
+        countEl.hidden = n === 0;
+        countEl.textContent = n + (n === 1 ? ' photo selected' : ' photos selected');
+        submitBtn.disabled = LOCKED || n === 0;
+        clearBtn.hidden = n === 0;
+    }
 
-    // Handle drag and drop files
-    dropZone.addEventListener('dragover', (event) => {
-        event.preventDefault();
-        dropZone.classList.add('dragover');
-    });
+    function reset() {
+        selected = [];
+        fileInput.value = '';
+        render();
+    }
 
-    dropZone.addEventListener('dragleave', (event) => {
+    fileInput.addEventListener('change', (e) => { addFiles(e.target.files); fileInput.value = ''; });
+    clearBtn.addEventListener('click', () => { reset(); statusEl.replaceChildren(); });
+
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); if (!LOCKED) dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
         dropZone.classList.remove('dragover');
+        addFiles(e.dataTransfer.files);
     });
 
-    dropZone.addEventListener('drop', (event) => {
-        event.preventDefault();
-        dropZone.classList.remove('dragover');
-        handleFiles(event.dataTransfer.files);
-    });
+    {% block submit_handler %}
+    const LABELS = { ok: 'Added', saved: 'Kept', no_match: 'Not kept', skipped: 'Skipped' };
 
-    async function handleFiles(files) {
-    if (!files || files.length === 0) {
-        return;
-    }
+    function showResults(data, ok) {
+        statusEl.replaceChildren();
+        const summary = document.createElement('p');
+        summary.className = 'summary' + (ok ? '' : ' error');
+        if (!ok) {
+            summary.textContent = data.error || 'Something went wrong. Try again.';
+        } else if (data.total !== undefined) {
+            summary.textContent = `${data.saved} of ${data.total} photos kept in ${data.folder}`;
+        } else {
+            summary.textContent = data.saved === 1 ? '1 person saved' : `${data.saved} people saved`;
+        }
+        statusEl.append(summary);
 
-    // Reference photos wait for the selected enrollment action
-    if (fileInput.form) {
-        fileInput.files = files;
-        uploadMessage.textContent = files.length === 1 ? '1 photo selected' : files.length + ' photos selected';
-        return;
-    }
-
-    uploadMessage.textContent = 'Uploading...';
-
-    const formData = new FormData();
-
-    for (let i = 0; i < files.length; i++) {
-        formData.append('files[]', files[i]);
-    }
-
-    try {
-        const response = await fetch(
-            "{% block fetch_url %}/upload{% endblock %}",
-            {
-                method: 'POST',
-                body: formData
+        if (data.results && data.results.length) {
+            const ul = document.createElement('ul');
+            ul.className = 'results';
+            for (const r of data.results) {
+                const li = document.createElement('li');
+                const name = document.createElement('span');
+                name.className = 'name';
+                name.textContent = r.name;
+                const tag = document.createElement('span');
+                tag.className = 'tag ' + r.status;
+                tag.textContent = LABELS[r.status] || r.status;
+                li.append(name, tag);
+                if (r.reason) {
+                    const why = document.createElement('span');
+                    why.className = 'reason';
+                    why.textContent = r.reason;
+                    li.append(why);
+                }
+                ul.append(li);
             }
-        );
-
-        if (response.redirected) {
-            window.location.href = response.url;
-            return;
+            statusEl.append(ul);
         }
 
-        const result = await response.json();
-
-        if (!response.ok) {
-            alert(result.error || 'Upload failed. Please try again.');
-            return;
+        if (data.next) {
+            const a = document.createElement('a');
+            a.className = 'next';
+            a.href = data.next;
+            a.textContent = data.next_label || 'Continue';
+            statusEl.append(a);
         }
-
-        uploadMessage.textContent =
-            result.message || 'Upload completed successfully.';
-
-    } catch (error) {
-        alert('Something went wrong while uploading. Please try again.');
-        console.error('Upload error:', error);
     }
-}
+
+    submitBtn.addEventListener('click', async () => {
+        if (!selected.length) return;
+        const formData = new FormData();
+        selected.forEach(f => formData.append('files[]', f));
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Working…';
+        statusEl.replaceChildren();
+
+        try {
+            const response = await fetch(FETCH_URL, { method: 'POST', body: formData });
+            let data;
+            try { data = await response.json(); }
+            catch { data = { error: 'The server sent an unexpected reply. Check the terminal for details.' }; }
+            showResults(data, response.ok);
+            if (response.ok) reset();
+        } catch {
+            showResults({ error: 'Could not reach the server. Check that it is running.' }, false);
+        } finally {
+            submitBtn.textContent = ACTION_LABEL;
+            submitBtn.disabled = LOCKED || selected.length === 0;
+        }
+    });
+    {% endblock %}
 </script>
 {% endblock %}
-{% endblock %}
+
+<dialog class="picker" id="picker" aria-labelledby="pickerTitle">
+    <h2 id="pickerTitle">Pick your style</h2>
+    <p>Choose a look for your scrapbook. You can change it any time with the Style button.</p>
+    <div class="picker-grid" role="group" aria-label="Styles">
+        <button type="button" class="theme-card" data-theme-pick="plaid" aria-pressed="false"><span class="pv pv-plaid"></span>Pink plaid</button>
+        <button type="button" class="theme-card" data-theme-pick="blue" aria-pressed="false"><span class="pv pv-blue"></span>Blue stripes</button>
+        <button type="button" class="theme-card" data-theme-pick="candy" aria-pressed="false"><span class="pv pv-candy"></span>Candy stripes</button>
+    </div>
+    <div class="picker-foot"><button type="button" class="quiet" id="pickerClose">Keep this one</button></div>
+</dialog>
+
+<script>
+    /* Style picker. Outside the "scripts" block so it works on every page. */
+    (function () {
+        const root = document.documentElement;
+        const dlg = document.getElementById('picker');
+        const cards = document.querySelectorAll('[data-theme-pick]');
+
+        function store(style) { try { localStorage.setItem('sm-style', style); } catch (e) {} }
+        function apply(style) {
+            root.setAttribute('data-theme', style);
+            cards.forEach(c => c.setAttribute('aria-pressed', String(c.dataset.themePick === style)));
+        }
+        function openPicker() {
+            if (typeof dlg.showModal === 'function' && !dlg.open) dlg.showModal();
+        }
+
+        cards.forEach(c => c.addEventListener('click', () => {
+            apply(c.dataset.themePick);
+            store(c.dataset.themePick);
+            root.removeAttribute('data-first');
+            dlg.close();
+        }));
+        document.getElementById('pickerClose').addEventListener('click', () => {
+            store(root.getAttribute('data-theme'));
+            root.removeAttribute('data-first');
+            dlg.close();
+        });
+        // Esc / click-away on a first visit keeps the default and stops asking
+        dlg.addEventListener('close', () => {
+            if (root.hasAttribute('data-first')) { store(root.getAttribute('data-theme')); root.removeAttribute('data-first'); }
+        });
+        document.getElementById('styleBtn').addEventListener('click', openPicker);
+
+        apply(root.getAttribute('data-theme'));
+        if (root.hasAttribute('data-first')) openPicker();
+    })();
+</script>
 
 </body>
 </html>
