@@ -332,7 +332,7 @@ def facerecog_process():
             except Exception as e:
                 print(f"Error processing file {file_path}: {e}")
 
-    return redirect(url_for("results"))
+    return redirect(url_for("facerecog_process"))
 
 @facerecog.errorhandler(413)
 def request_entity_too_large(error):
