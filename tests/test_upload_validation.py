@@ -110,7 +110,7 @@ def test_reject_mismatched_extension():
 
 
 def test_reject_oversized_file(monkeypatch):
-    monkeypatch.setattr(final, "MAX_UPLOAD_SIZE", 10)
+    monkeypatch.setitem(final.facerecog.config, "MAX_UPLOAD_SIZE", 10)
 
     uploaded_file = FileStorage(
         stream=make_image("JPEG"),
@@ -215,9 +215,9 @@ def test_valid_group_upload(
     np.save(labels_path, np.array([1]))
 
     monkeypatch.setattr(final, "UPLOAD_FOLDER_2", str(upload_folder))
-    monkeypatch.setattr(final, "SAVED_DATA_FOLDER", str(saved_folder))
-    monkeypatch.setattr(final, "KNOWN_ENCODINGS_PATH", encodings_path)
-    monkeypatch.setattr(final, "KNOWN_LABELS_PATH", labels_path)
+    monkeypatch.setitem(final.facerecog.config, "SAVED_DATA_FOLDER", str(saved_folder))
+    monkeypatch.setitem(final.facerecog.config, "KNOWN_ENCODINGS_PATH", encodings_path)
+    monkeypatch.setitem(final.facerecog.config, "KNOWN_LABELS_PATH", labels_path)
 
     monkeypatch.setattr(
         final.face_recognition,
