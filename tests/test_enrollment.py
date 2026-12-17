@@ -1,4 +1,5 @@
 import io
+from base64 import b64encode
 import runpy
 import sys
 import unittest
@@ -63,6 +64,44 @@ class EnrollmentTests(unittest.TestCase):
         self.assertEqual(load_enrollment().encoding_ids.tolist(), [1, 1, 2, 1])
         page = self.client.get("/recog").get_data(as_text=True)
         self.assertIn("Rahul, Aman", page)
+
+    def test_previews_follow_person_ids_after_reload(self):
+        self.submit("create", [b"a"], name="Sam")
+        self.submit("create", [b"z"], name="Sam")
+        self.submit("add", [b"m", b"ab"], 1)
+        response = self.client.get("/upload", headers={"Origin": "https://example.org"})
+        self.assertTrue(response.cache_control.no_store)
+        self.assertNotIn("Access-Control-Allow-Origin", response.headers)
+        page = response.get_data(as_text=True)
+        first, second = page.split("Sam 02 · 1 photo")
+        self.assertEqual(first.count("data:image/jpeg;base64,"), 2)
+        self.assertEqual(second.count("data:image/jpeg;base64,"), 1)
+        a, z, m = load_enrollment().previews
+        for preview, section in [(a, first), (m, first), (z, second)]:
+            self.assertIn(b64encode(preview).decode(), section)
+            with Image.open(io.BytesIO(preview)) as image:
+                self.assertEqual(image.format, "JPEG")
+                image.verify()
+
+        renamed = self.submit("rename", person_id=2, name="Riya")
+        self.assertIn('alt="Riya reference photo 1"', renamed)
+        self.submit("replace", [b"b"], 1, confirm="yes")
+        self.assertEqual(len(load_enrollment().previews), 2)
+        self.submit("remove", person_id=1, confirm="yes")
+        self.assertEqual(load_enrollment().previews.tolist(), [z])
+
+    def test_older_archives_can_add_previews_without_losing_faces(self):
+        np.savez(ARCHIVE, people_ids=[4], people_names=["Sam"], encoding_ids=[4],
+                 encodings=np.ones((1, 128)), next_id=5)
+        page = self.client.get("/upload").get_data(as_text=True)
+        self.assertIn("Older references", page)
+        self.assertNotIn("data:image/jpeg;base64,", page)
+        page = self.submit("add", [b"a"], 4)
+        self.assertIn("Sam · 2 photos", page)
+        self.assertEqual(page.count("data:image/jpeg;base64,"), 1)
+        self.assertEqual(load_enrollment().encoding_ids.tolist(), [4, 4])
+        page = self.submit("replace", [b"z"], 4, confirm="yes")
+        self.assertNotIn("Older references", page)
 
     def test_home_counts_people_and_links_to_kept_photos(self):
         self.assertIn(b"Add people first", self.client.get("/").data)

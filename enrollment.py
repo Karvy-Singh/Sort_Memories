@@ -20,6 +20,7 @@ class Enrollment:
     encodings: np.ndarray
     encoding_ids: np.ndarray
     next_id: int
+    previews: np.ndarray  # One JPEG per encoding, empty for older references.
     legacy: bool = False
 
     def display_names(self):
@@ -32,19 +33,21 @@ class Enrollment:
             result[person_id] = f"{name} {seen[key]:02}" if totals[key] > 1 else name
         return result
 
-    def add(self, person_id, name, faces):
+    def add(self, person_id, name, faces, previews):
         if person_id is None:
             person_id = self.next_id
             self.next_id += 1
             self.names[person_id] = name
         self.encodings = np.concatenate((self.encodings, faces))
         self.encoding_ids = np.append(self.encoding_ids, [person_id] * len(faces))
+        self.previews = np.concatenate((self.previews, previews))
         return person_id
 
     def clear_faces(self, person_id):
         keep = self.encoding_ids != person_id
         self.encodings = self.encodings[keep]
         self.encoding_ids = self.encoding_ids[keep]
+        self.previews = self.previews[keep]
 
     def save(self):
         if self.encodings.shape[1] != 128:
@@ -61,6 +64,7 @@ class Enrollment:
                     encoding_ids=self.encoding_ids,
                     encodings=self.encodings,
                     next_id=self.next_id,
+                    previews=self.previews,
                 )
             path.replace(ARCHIVE)
         finally:
@@ -74,8 +78,10 @@ def load_enrollment(faces_path=OLD_FACES, labels_path=OLD_LABELS):
             with np.load(ARCHIVE, allow_pickle=False) as data:
                 ids = data["people_ids"].tolist()
                 names = dict(zip(ids, data["people_names"].tolist(), strict=True))
+                labels = data["encoding_ids"]
                 enrollment = Enrollment(
-                    names, data["encodings"], data["encoding_ids"], int(data["next_id"])
+                    names, data["encodings"], labels, int(data["next_id"]),
+                    data.get("previews", np.zeros(len(labels), dtype="S1")),
                 )
                 if len(names) != len(ids) or enrollment.next_id <= max(ids, default=0):
                     raise ValueError
@@ -85,13 +91,17 @@ def load_enrollment(faces_path=OLD_FACES, labels_path=OLD_LABELS):
             faces = np.load(faces_path, allow_pickle=False)
             labels = np.load(labels_path, allow_pickle=False)
             names = {i: f"Person {i:02}" for i in np.unique(labels).tolist()}
-            enrollment = Enrollment(names, faces, labels, max(names, default=0) + 1, legacy=True)
+            enrollment = Enrollment(
+                names, faces, labels, max(names, default=0) + 1,
+                np.zeros(len(labels), dtype="S1"), legacy=True,
+            )
         else:
-            return Enrollment({}, np.empty((0, 128)), np.empty(0, dtype=np.int64), 1)
+            return Enrollment({}, np.empty((0, 128)), np.empty(0, dtype=np.int64), 1, np.empty(0, dtype="S1"))
 
         labels = enrollment.encoding_ids
         if (
             labels.ndim != 1 or labels.dtype.kind not in "iu"
+            or enrollment.previews.shape != labels.shape or enrollment.previews.dtype.kind != "S"
             or enrollment.encodings.ndim != 2
             or len(enrollment.encodings) != len(labels)
             or (not enrollment.legacy and enrollment.encodings.shape[1] != 128)

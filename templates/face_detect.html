@@ -53,9 +53,23 @@
     <h2>Enrolled people</h2>
     <ul class="people">
         {% for person_id, name in people.items() %}
-            <li>{{ name }} · {{ counts[person_id] }} photo{{ 's' if counts[person_id] != 1 }}
+            {% set photos = references[person_id] %}
+            <li>{{ name }} · {{ photos|length }} photo{{ 's' if photos|length != 1 }}
                 {% if not data.legacy %}
                     <a href="{{ url_for('upload_file', person_id=person_id) }}">Add photos or edit</a>
+                {% endif %}
+                {% if photos|select|list %}
+                    <ul class="files" aria-label="Reference photos for {{ name }}">
+                        {% for photo in photos if photo %}
+                            <li><div class="stamp">
+                                <img src="data:image/jpeg;base64,{{ photo }}" loading="lazy"
+                                     alt="{{ name }} reference photo {{ loop.index }}">
+                            </div></li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+                {% if none in photos %}
+                    <small>Older references have no saved preview.</small>
                 {% endif %}
             </li>
         {% endfor %}

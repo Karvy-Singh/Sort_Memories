@@ -1,21 +1,24 @@
 import os
 import shutil
 import tempfile
-from collections import Counter
+from base64 import b64encode
+from collections import defaultdict
+from io import BytesIO
 
 import face_recognition
 import numpy as np
 from flask import (Flask, abort, flash, jsonify, redirect, render_template, request,
                    send_from_directory, url_for)
 from flask_cors import CORS
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 from werkzeug.utils import secure_filename
 
 from enrollment import enrollment_lock, load_enrollment
 
 facerecog = Flask(__name__)
 facerecog.secret_key = os.urandom(32)
-CORS(facerecog)
+# The enrollment page contains private reference photos.
+CORS(facerecog, resources=[r"/", r"/recog", r"/saved/.*"])
 
 BASE_DIR = os.getcwd()
 SAVED_DATA_FOLDER = os.path.join(BASE_DIR, 'saved_data')
@@ -155,8 +158,16 @@ def saved_file(filename):
     return send_from_directory(SAVED_DATA_FOLDER, filename)
 
 
+def reference_preview(photo):
+    with Image.open(photo.stream) as image:
+        image.thumbnail((240, 240))
+        buffer = BytesIO()
+        ImageOps.exif_transpose(image).convert("RGB").save(buffer, "JPEG", quality=85)
+        return buffer.getvalue()
+
+
 def read_references(files):
-    faces, errors = [], []
+    faces, previews, errors = [], [], []
     for photo in files:
         valid, result = validate_image(photo)
         if not valid:
@@ -171,10 +182,12 @@ def read_references(files):
             elif len(locations) > 1:
                 errors.append(f"{filename} — Multiple faces found. Crop to one person.")
             else:
-                faces.append(face_recognition.face_encodings(image, locations)[0])
+                encoding = face_recognition.face_encodings(image, locations)[0]
+                previews.append(reference_preview(photo))
+                faces.append(encoding)
         except (OSError, ValueError, RuntimeError, IndexError):
             errors.append(f"{filename} — Could not read the face. Try another photo.")
-    return faces, errors
+    return faces, previews, errors
 
 
 def update_enrollment(data, person_id, action, files):
@@ -204,14 +217,14 @@ def update_enrollment(data, person_id, action, files):
     if action not in ("create", "add", "replace"):
         raise ValueError("Choose an enrollment action.")
 
-    faces, errors = read_references(files)
+    faces, previews, errors = read_references(files)
     if not faces:
         raise ValueError(" ".join(errors) or "Choose at least one reference photo.")
     if action == "replace":
         if errors:
             raise ValueError("Existing references kept. " + " ".join(errors))
         data.clear_faces(person_id)
-    person_id = data.add(person_id, name, faces)
+    person_id = data.add(person_id, name, faces, previews)
     count = len(faces)
     unit = "photo" if count == 1 else "photos"
     message = f"Saved {count} {unit} for {data.display_names()[person_id]}."
@@ -246,10 +259,13 @@ def upload_file():
         flash("Could not save. Please retry.")
         return redirect(url_for("upload_file", person_id=person_id))
 
+    references = defaultdict(list)
+    for owner, preview in zip(data.encoding_ids, data.previews, strict=True):
+        references[owner].append(b64encode(preview).decode("ascii") if preview else None)
     return render_template(
         "face_detect.html", data=data, people=data.display_names(),
-        counts=Counter(data.encoding_ids), selected=person_id,
-    )
+        references=references, selected=person_id,
+    ), {"Cache-Control": "no-store"}
 
 
 @facerecog.route('/recog', methods=['GET', 'POST'])

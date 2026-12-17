@@ -228,9 +228,14 @@
         }
         .rename { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
         .notice a, .people a { display: inline-block; }
-        .people { padding-left: 1.25rem; }
+        .people { list-style: none; padding: 0; }
         .notice, .people, form { overflow-wrap: anywhere; }
-        .people li { margin-top: 0.5rem; }
+        .people > li + li { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+        .people a { margin-left: 0.5rem; }
+        .people .files { margin-top: 1rem; grid-template-columns: repeat(auto-fill, 7rem); }
+        .people .stamp { padding: 0.7rem 0.7rem 1rem; }
+        .people .stamp img { object-fit: contain; background: var(--paper); }
+        .people small { display: block; margin-top: 0.5rem; color: var(--muted); }
         .actions { display: flex; gap: 0.75rem; margin-top: 1.5rem; align-items: center; flex-wrap: wrap; }
         button { font: inherit; cursor: pointer; }
         button:focus-visible { outline: 3px solid var(--rose); outline-offset: 2px; }
