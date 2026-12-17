@@ -1,7 +1,17 @@
 {% extends "base.html" %}
+
 {% block title %}Add people{% endblock %}
+
+{% block kicker %}
+<p class="kicker">Step 01 of 02</p>
+{% endblock %}
+
 {% block heading %}Add the people to look for{% endblock %}
-{% block intro %}Upload one clear photo of each person.{% endblock %}
-{% block drop_zone_text %}Drop photos here, or choose files{% endblock %}
+
+{% block intro %}
+<p class="lead">Upload one clear photo per person. If an image contains multiple faces, only the largest face is saved. Uploading a new batch replaces previously saved people.</p>
+{% endblock %}
+
+{% block drop_zone_text %}Drop reference photos here, or choose files{% endblock %}
 {% block submit_label %}Save people{% endblock %}
 {% block fetch_url %}/upload{% endblock %}
