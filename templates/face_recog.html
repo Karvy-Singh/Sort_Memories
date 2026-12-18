@@ -1,15 +1,16 @@
-
 {% extends "base.html" %}
-
 {% block title %}Sort photos{% endblock %}
 {% block heading %}Sort your photos{% endblock %}
 {% block intro %}Upload group photos{% endblock %}
 {% block drop_zone_text %}Drop photos here, or choose files{% endblock %}
 {% block submit_label %}Sort photos{% endblock %}
 {% block fetch_url %}/recog{% endblock %}
-
 {% block notice %}
-    {% if not has_people %}
+    {% if people %}
+        <p class="notice">Enrolled people · {{ people.values() | join(', ') }}<br>
+            <a href="{{ url_for('upload_file') }}">Manage people</a>
+        </p>
+    {% else %}
         <div class="notice" role="alert">
             <strong>No people added yet</strong>
             <p>Add people before sorting your photos.</p>
@@ -17,7 +18,7 @@
         </div>
     {% endif %}
 {% endblock %}
-
+{% block locked %}{{ 'false' if people else 'true' }}{% endblock %}
 {% block extra_content %}
 <div class="results-link-container">
     <a href="{{ url_for('results') }}" class="results-button">
@@ -26,27 +27,25 @@
 </div>
 
 <style>
-    .results-link-container {
-        width: 100%;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        margin: 30px auto;
-        padding: 0 15px;
-        box-sizing: border-box;
-    }
+.results-link-container {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    margin: 30px auto;
+    padding: 0 15px;
+    box-sizing: border-box;
+}
 
-    .results-button {
-        display: inline-block;
-        padding: 12px 24px;
-        background-color: #e53935;
-        color: white;
-        text-decoration: none;
-        border-radius: 6px;
-        font-size: 15px;
-        font-weight: 600;
-        text-align: center;
-        box-sizing: border-box;
-    }
+.results-button {
+    display: inline-block;
+    padding: 12px 24px;
+    background-color: #e53935;
+    color: white;
+    text-decoration: none;
+    border-radius: 6px;
+    font-size: 15px;
+    font-weight: 600;
+    text-align: center;
+}
 </style>
 {% endblock %}

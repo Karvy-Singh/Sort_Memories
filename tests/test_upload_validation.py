@@ -1,4 +1,5 @@
 import io
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -17,13 +18,23 @@ def make_image(image_format="JPEG"):
 
 
 @pytest.fixture
-def client():
+def client(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(final, "KNOWN_ENCODINGS_PATH", tmp_path / "known_encodings.npy")
+    monkeypatch.setattr(final, "KNOWN_LABELS_PATH", tmp_path / "known_labels.npy")
     final.facerecog.config.update(
         TESTING=True,
         MAX_CONTENT_LENGTH=10 * 1024 * 1024
     )
     with final.facerecog.test_client() as client:
         yield client
+
+
+@pytest.fixture
+def enrolled_client(client):
+    np.save(final.KNOWN_ENCODINGS_PATH, np.zeros((1, 128)))
+    np.save(final.KNOWN_LABELS_PATH, [1])
+    return client
 
 
 def test_valid_jpeg():
@@ -123,7 +134,7 @@ def test_reject_oversized_file(monkeypatch):
     assert "maximum allowed size" in message
 
 
-def test_reject_duplicate_filenames(tmp_path):
+def test_keep_duplicate_filenames_separate(tmp_path):
     first = FileStorage(
         stream=make_image("JPEG"),
         filename="same.jpg"
@@ -133,13 +144,12 @@ def test_reject_duplicate_filenames(tmp_path):
         filename="same.jpg"
     )
 
-    files, error, status = final.validate_upload_batch(
-        [first, second], str(tmp_path)
-    )
-
-    assert files is None
-    assert "Duplicate filenames" in error
-    assert status == 409
+    first_path, error = final.save_to_temp(first, str(tmp_path))
+    assert not error
+    second_path, error = final.save_to_temp(second, str(tmp_path))
+    assert not error
+    assert first_path != second_path
+    assert len(list(tmp_path.iterdir())) == 2
 
 
 def test_prevent_overwriting_existing_file(tmp_path):
@@ -151,88 +161,36 @@ def test_prevent_overwriting_existing_file(tmp_path):
         filename="photo.jpg"
     )
 
-    saved_path = final.save_upload(
-        uploaded_file, str(tmp_path), "photo.jpg"
-    )
-
-    assert saved_path is None
+    saved_path, error = final.save_to_temp(uploaded_file, str(tmp_path))
+    assert not error
+    assert saved_path != str(existing_file)
     assert existing_file.read_bytes() == b"original content"
 
 
-@pytest.mark.parametrize("route", ["/upload", "/recog"])
-def test_routes_reject_unsupported_files(client, route):
-    response = client.post(
-        route,
-        data={
-            "files[]": (io.BytesIO(b"not an image"), "document.txt")
-        },
-        content_type="multipart/form-data"
-    )
-
-    assert response.status_code == 400
+def test_reference_rejects_unsupported_file(client):
+    response = client.post("/upload", data={
+        "action": "create", "name": "Aman",
+        "files[]": (io.BytesIO(b"not an image"), "document.txt")
+    }, follow_redirects=True)
     assert b"Only JPG" in response.data
+    assert not final.load_enrollment().names
 
 
-def test_valid_reference_upload(
-    client, tmp_path, monkeypatch
-):
-    upload_folder = tmp_path / "uploads"
-    upload_folder.mkdir()
+def test_group_skips_unsupported_file(enrolled_client):
+    response = enrolled_client.post("/recog", data={
+        "files[]": (io.BytesIO(b"not an image"), "document.txt")
+    })
+    assert response.status_code == 400
+    assert "Only JPG" in response.get_json()["error"]
 
-    monkeypatch.setattr(final, "UPLOAD_FOLDER", str(upload_folder))
+
+def test_reference_with_no_face_shows_feedback(client, monkeypatch):
     monkeypatch.setattr(
         final.face_recognition,
         "load_image_file",
         lambda path: np.zeros((100, 100, 3), dtype=np.uint8)
     )
 
-    monkeypatch.setattr(
-        final.face_recognition,
-        "face_locations",
-        lambda image: [(0, 100, 100, 0)]
-    )
-
-    monkeypatch.setattr(
-        final.face_recognition,
-        "face_encodings",
-        lambda image, locations: [np.array([0.1, 0.2, 0.3])]
-    )
-
-    response = client.post(
-        "/upload",
-        data={"files[]": (make_image("JPEG"), "reference.jpg")},
-        content_type="multipart/form-data"
-    )
-
-    assert response.status_code == 200
-    assert response.is_json
-    assert response.get_json()["saved"] == 1
-    assert (upload_folder / "reference.jpg").exists()
-
-def test_valid_group_upload(
-    client, tmp_path, monkeypatch
-):
-    upload_folder = tmp_path / "uploads2"
-    saved_folder = tmp_path / "saved_data"
-    upload_folder.mkdir()
-    saved_folder.mkdir()
-
-    encodings_path = str(tmp_path / "known_encodings.npy")
-    labels_path = str(tmp_path / "known_labels.npy")
-
-    np.save(encodings_path, np.array([[0.1, 0.2]]))
-    np.save(labels_path, np.array([1]))
-
-    monkeypatch.setattr(final, "UPLOAD_FOLDER_2", str(upload_folder))
-    monkeypatch.setattr(final, "SAVED_DATA_FOLDER", str(saved_folder))
-    monkeypatch.setattr(final, "KNOWN_ENCODINGS_PATH", encodings_path)
-    monkeypatch.setattr(final, "KNOWN_LABELS_PATH", labels_path)
-
-    monkeypatch.setattr(
-        final.face_recognition,
-        "load_image_file",
-        lambda path: np.zeros((100, 100, 3), dtype=np.uint8)
-    )
     monkeypatch.setattr(
         final.face_recognition,
         "face_locations",
@@ -240,6 +198,30 @@ def test_valid_group_upload(
     )
 
     response = client.post(
+        "/upload",
+        data={"action": "create", "name": "Aman", "files[]": (make_image("JPEG"), "reference.jpg")},
+        follow_redirects=True
+    )
+
+    assert b"No face found" in response.data
+
+
+def test_valid_group_upload(enrolled_client, monkeypatch):
+    processed = []
+
+    def load_image(path):
+        assert Path(path).is_file()
+        processed.append(Path(path))
+        return np.zeros((100, 100, 3), dtype=np.uint8)
+
+    monkeypatch.setattr(final.face_recognition, "load_image_file", load_image)
+    monkeypatch.setattr(
+        final.face_recognition,
+        "face_locations",
+        lambda image: []
+    )
+
+    response = enrolled_client.post(
         "/recog",
         data={"files[]": (make_image("JPEG"), "group.jpg")},
         content_type="multipart/form-data",
@@ -247,13 +229,16 @@ def test_valid_group_upload(
     )
 
     assert response.status_code == 200
-    assert (upload_folder / "group.jpg").exists()
+    assert response.get_json()["results"][0]["status"] == "no_match"
+    assert processed[0].name == "group.jpg"
+    assert not processed[0].exists()
+
 
 @pytest.mark.parametrize("route", ["/upload", "/recog"])
-def test_routes_reject_oversized_requests(client, route):
+def test_routes_reject_oversized_requests(enrolled_client, route):
     final.facerecog.config["MAX_CONTENT_LENGTH"] = 100
 
-    response = client.post(
+    response = enrolled_client.post(
         route,
         data={
             "files[]": (io.BytesIO(b"x" * 200), "large.jpg")
@@ -262,4 +247,4 @@ def test_routes_reject_oversized_requests(client, route):
     )
 
     assert response.status_code == 413
-    assert b"Upload too large" in response.data
+    assert "too large" in response.get_json()["error"]
