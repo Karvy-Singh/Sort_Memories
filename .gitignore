@@ -171,6 +171,7 @@ cython_debug/
 .pypirc
 
 # Face recognition generated files
+enrollment.npz
 known_encodings.npy
 known_labels.npy
 uploads/

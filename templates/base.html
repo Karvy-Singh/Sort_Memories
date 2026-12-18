@@ -222,6 +222,20 @@
         }
         .count { font-family: var(--hand); font-size: 1.3rem; color: var(--muted); margin: 1.5rem 0 0; }
 
+        .name-field {
+            font: inherit; color: var(--ink); background: var(--paper); border: 2px solid var(--line);
+            padding: 0.65rem 1rem; border-radius: 12px; width: 100%; margin: 0.4rem 0 1rem;
+        }
+        .rename { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+        .notice a, .people a { display: inline-block; }
+        .people { list-style: none; padding: 0; }
+        .notice, .people, form { overflow-wrap: anywhere; }
+        .people > li + li { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+        .people a { margin-left: 0.5rem; }
+        .people .files { margin-top: 1rem; grid-template-columns: repeat(auto-fill, 7rem); }
+        .people .stamp { padding: 0.7rem 0.7rem 1rem; }
+        .people .stamp img { object-fit: contain; background: var(--paper); }
+        .people small { display: block; margin-top: 0.5rem; color: var(--muted); }
         .actions { display: flex; gap: 0.75rem; margin-top: 1.5rem; align-items: center; flex-wrap: wrap; }
         button { font: inherit; cursor: pointer; }
         button:focus-visible { outline: 3px solid var(--rose); outline-offset: 2px; }
@@ -316,6 +330,9 @@
     <div class="wrap">
         <h1>{% block heading %}Upload photos{% endblock %}</h1>
         <p class="intro">{% block intro %}{% endblock %}</p>
+        {% for message in get_flashed_messages() %}
+            <p class="notice" role="status">{{ message }}</p>
+        {% endfor %}
         {% block notice %}{% endblock %}
 
         {% block page_content %}
@@ -332,7 +349,9 @@
         <p class="count" id="count" hidden></p>
 
         <div class="actions">
+            {% block submit_button %}
             <button type="button" class="primary" id="submitBtn" disabled>{% block submit_label %}Upload{% endblock %}</button>
+            {% endblock %}
             <button type="button" class="quiet" id="clearBtn" hidden>Clear all</button>
         </div>
 
@@ -418,6 +437,7 @@
         addFiles(e.dataTransfer.files);
     });
 
+    {% block submit_handler %}
     const LABELS = { ok: 'Added', saved: 'Kept', no_match: 'Not kept', skipped: 'Skipped' };
 
     function showResults(data, ok) {
@@ -488,6 +508,7 @@
             submitBtn.disabled = LOCKED || selected.length === 0;
         }
     });
+    {% endblock %}
 </script>
 {% endblock %}
 
