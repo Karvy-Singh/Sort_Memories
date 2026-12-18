@@ -7,9 +7,20 @@
 {% block fetch_url %}/recog{% endblock %} 
 {% block notice %}
     {% if people %}
-        <p class="notice">Enrolled people · {{ people.values() | join(', ') }}<br>
+        <form id="matchOptions" class="notice">
+            <fieldset>
+                <legend>Who are you looking for?</legend>
+                {% for id, name in people.items() %}
+                    <label><input type="checkbox" name="people" value="{{ id }}" checked> {{ name }}</label>
+                {% endfor %}
+            </fieldset>
+            <fieldset>
+                <legend>Keep photos with</legend>
+                <label><input type="radio" name="rule" value="all" checked> All selected people</label>
+                <label><input type="radio" name="rule" value="any"> Any selected person</label>
+            </fieldset>
             <a href="{{ url_for('upload_file') }}">Manage people</a>
-        </p>
+        </form>
     {% else %}
         <div class="notice" role="alert">
             <strong>No people added yet</strong>
