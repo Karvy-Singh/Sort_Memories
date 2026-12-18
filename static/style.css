@@ -385,9 +385,11 @@ a:hover {
   letter-spacing: 0.04em;
 }
 
-.stat-value {
+.stat-value,
+.stat-item .number {
   display: block;
-  margin-top: 0.2rem;
+  margin: 0.2rem 0 0;
+  font-family: var(--mono);
   font-size: 1.5rem;
   font-weight: 600;
   line-height: 1.2;
@@ -822,4 +824,141 @@ a:hover {
   .dropzone {
     padding: 1.75rem 1rem;
   }
+}
+
+/* ---------- Named Enrollment & Previews ---------- */
+
+.enroll-form,
+.rename-form {
+  margin-bottom: 1.5rem;
+}
+
+.rename-form {
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--rule);
+}
+
+.field-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+}
+
+.field-label {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.name-field {
+  width: 100%;
+  max-width: 24rem;
+  min-height: 2.5rem;
+  padding: 0.45rem 0.75rem;
+  font-family: var(--sans);
+  font-size: 0.9375rem;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+}
+
+.name-field:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}
+
+.editing-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper-alt);
+}
+
+.people-list {
+  list-style: none;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  display: grid;
+  gap: 0.875rem;
+}
+
+.person-card {
+  padding: 1rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.person-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.person-title {
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+
+.preview-grid {
+  list-style: none;
+  margin: 0.875rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: 0.625rem;
+}
+
+.preview-item {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 0.25rem;
+  background: var(--paper-alt);
+}
+
+.preview-item img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 2px;
+}
+
+.person-note {
+  margin: 0.6rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.confirm-dialog {
+  max-width: 24rem;
+  width: calc(100% - 2rem);
+  padding: 1.25rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.confirm-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.confirm-dialog p {
+  margin: 0;
+  font-size: 0.9375rem;
 }

@@ -3,6 +3,8 @@
   if (!workspace) return;
 
   const fetchUrl = workspace.dataset.fetchUrl;
+  const submitMode = workspace.dataset.submitMode || 'fetch';
+  const parentForm = submitMode === 'form' ? workspace.closest('form') : null;
   const dropZone = document.getElementById('dropZone');
   const fileInput = document.getElementById('fileInput');
   const warningEl = document.getElementById('selectionWarning');
@@ -256,36 +258,42 @@
     addFiles(event.dataTransfer.files);
   });
 
-  submitBtn.addEventListener('click', async () => {
-    if (!selected.length || isBusy) return;
+  if (parentForm) {
+    parentForm.addEventListener('formdata', (event) => {
+      selected.forEach((file) => event.formData.append('files[]', file));
+    });
+  } else {
+    submitBtn.addEventListener('click', async () => {
+      if (!selected.length || isBusy) return;
 
-    const formData = new FormData();
-    selected.forEach((file) => formData.append('files[]', file));
+      const formData = new FormData();
+      selected.forEach((file) => formData.append('files[]', file));
 
-    isBusy = true;
-    submitBtn.textContent = 'Processing…';
-    showWarning([]);
-    render();
-    showWorking(selected.length);
-
-    try {
-      const response = await fetch(fetchUrl, { method: 'POST', body: formData });
-      let data;
-      try {
-        data = await response.json();
-      } catch {
-        data = { error: 'The server returned an unexpected response. Check the terminal logs for details.' };
-      }
-      if (response.ok) {
-        clearSelection();
-      }
-      showResults(data, response.ok);
-    } catch {
-      showResults({ error: 'Could not reach the server. Check that the application is still running.' }, false);
-    } finally {
-      isBusy = false;
-      submitBtn.textContent = defaultSubmitLabel;
+      isBusy = true;
+      submitBtn.textContent = 'Processing…';
+      showWarning([]);
       render();
-    }
-  });
+      showWorking(selected.length);
+
+      try {
+        const response = await fetch(fetchUrl, { method: 'POST', body: formData });
+        let data;
+        try {
+          data = await response.json();
+        } catch {
+          data = { error: 'The server returned an unexpected response. Check the terminal logs for details.' };
+        }
+        if (response.ok) {
+          clearSelection();
+        }
+        showResults(data, response.ok);
+      } catch {
+        showResults({ error: 'Could not reach the server. Check that the application is still running.' }, false);
+      } finally {
+        isBusy = false;
+        submitBtn.textContent = defaultSubmitLabel;
+        render();
+      }
+    });
+  }
 })();

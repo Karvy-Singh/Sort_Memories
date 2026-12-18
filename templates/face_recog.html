@@ -9,22 +9,30 @@
 {% block heading %}Sort your group photos{% endblock %}
 
 {% block intro %}
-<p class="lead">Upload group photos to filter. Any image containing all registered people is copied into your kept photos.</p>
+<p class="lead">Upload group photos to filter. Any image containing every enrolled person is copied into your kept photos.</p>
 {% endblock %}
 
 {% block notice %}
-    {% if not has_people %}
-        <div class="notice" role="status">
-            <p class="notice-title">Step 01 required</p>
-            <p>No reference people are saved yet. Add at least one person before sorting group photos.</p>
+    {% if people %}
+        <div class="notice">
+            <p class="notice-title">Enrolled people · {{ people.values() | join(', ') }}</p>
             <div class="btn-row">
-                <a class="btn btn-primary" href="{{ url_for('upload_file') }}">Go to step 01: Add people</a>
+                <a class="btn btn-secondary" href="{{ url_for('upload_file') }}">Manage people</a>
+            </div>
+        </div>
+    {% else %}
+        <div class="notice" role="alert">
+            <p class="notice-title">No people added yet</p>
+            <p>Add people before sorting your photos.</p>
+            <div class="btn-row">
+                <a class="btn btn-primary" href="{{ url_for('upload_file') }}">Add people</a>
             </div>
         </div>
     {% endif %}
 {% endblock %}
 
-{% block locked %}{{ 'false' if has_people else 'true' }}{% endblock %}
+{% block locked %}{{ 'false' if people else 'true' }}{% endblock %}
 {% block drop_zone_text %}Drop group photos here, or choose files{% endblock %}
 {% block submit_label %}Sort photos{% endblock %}
 {% block fetch_url %}/recog{% endblock %}
+{% block submit_mode %}fetch{% endblock %}

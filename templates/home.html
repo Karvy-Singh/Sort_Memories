@@ -16,11 +16,11 @@
 <section class="stats-strip" aria-label="Current summary">
     <div class="stat-item">
         <span class="stat-label">Registered people</span>
-        <span class="stat-value mono">{{ registered_people }}</span>
+        <p class="number">{{ registered_people }}</p>
     </div>
     <div class="stat-item">
         <span class="stat-label">Kept photos</span>
-        <span class="stat-value mono">{{ sorted_photos }}</span>
+        <p class="number">{{ sorted_photos }}</p>
     </div>
 </section>
 
@@ -67,7 +67,7 @@
             {% if has_people %}
                 <a class="btn btn-primary" href="{{ url_for('facerecog_process') }}">Sort photos</a>
             {% else %}
-                <span class="section-meta">Complete step 01 first</span>
+                <span class="section-meta">Add people first</span>
             {% endif %}
         </div>
     </li>

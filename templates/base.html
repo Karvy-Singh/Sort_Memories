@@ -56,12 +56,22 @@
             {% block intro %}{% endblock %}
         </div>
 
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                <div class="notice flash" role="status">
+                    {% for message in messages %}
+                        <p>{{ message }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
         {% block notice %}{% endblock %}
 
         {% block page_content %}
         {% set upload_locked %}{% block locked %}false{% endblock %}{% endset %}
         {% if upload_locked|trim != 'true' %}
-        <div id="uploadWorkspace" data-fetch-url="{% block fetch_url %}/upload{% endblock %}">
+        <div id="uploadWorkspace" data-fetch-url="{% block fetch_url %}/upload{% endblock %}" data-submit-mode="{% block submit_mode %}fetch{% endblock %}">
             <label class="dropzone" id="dropZone">
                 <input type="file" id="fileInput" class="sr-only" accept=".jpg,.jpeg,.png,image/jpeg,image/png" multiple>
                 <svg class="dropzone__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -83,7 +93,9 @@
             <ul class="file-grid" id="fileList"></ul>
 
             <div class="btn-row">
+                {% block submit_button %}
                 <button type="button" class="btn btn-primary" id="submitBtn" disabled>{% block submit_label %}Upload{% endblock %}</button>
+                {% endblock %}
             </div>
 
             <div class="status-box" id="status" role="status" aria-live="polite" tabindex="-1"></div>
