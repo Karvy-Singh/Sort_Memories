@@ -178,6 +178,13 @@ def load_config(config_override=None):
     temp_raw = _env_first('UPLOAD_TEMP_DIR', 'TEMP_DIR')
     upload_temp_dir = _resolve_path(temp_raw, base_dir) if temp_raw else None
 
+    archive_raw = _env_first('ENROLLMENT_ARCHIVE_PATH')
+    enrollment_archive_path = (
+        _resolve_path(archive_raw, base_dir)
+        if archive_raw
+        else os.path.join(base_dir, 'enrollment.npz')
+    )
+
     encodings_raw = _env_first('KNOWN_ENCODINGS_PATH')
     known_encodings_path = (
         _resolve_path(encodings_raw, base_dir)
@@ -208,11 +215,13 @@ def load_config(config_override=None):
         'APP_ENV': app_env,
         'DEBUG': debug,
         'TESTING': base_cls.TESTING,
+        'SECRET_KEY': _env_first('SECRET_KEY') or os.urandom(32),
         'HOST': _env_first('HOST', 'FLASK_RUN_HOST') or base_cls.HOST,
         'PORT': _env_int(('PORT', 'FLASK_RUN_PORT'), base_cls.PORT, minimum=1, maximum=65535),
         'BASE_DIR': base_dir,
         'SAVED_DATA_FOLDER': saved_data_folder,
         'UPLOAD_TEMP_DIR': upload_temp_dir,
+        'ENROLLMENT_ARCHIVE_PATH': enrollment_archive_path,
         'KNOWN_ENCODINGS_PATH': known_encodings_path,
         'KNOWN_LABELS_PATH': known_labels_path,
         'ALLOWED_EXTENSIONS': _env_extensions(base_cls.ALLOWED_EXTENSIONS),

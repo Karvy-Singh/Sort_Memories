@@ -71,12 +71,14 @@ Runtime settings are loaded in `config.py` from environment variables with safe 
 | --- | --- | --- |
 | `APP_ENV` (or `FLASK_ENV`) | `production` | Environment profile (`production`, `development`, or `testing`). |
 | `FLASK_DEBUG` (or `DEBUG`) | `false` (`true` in `development`) | Enables Flask debug mode locally; always disabled when `APP_ENV=production`. |
+| `SECRET_KEY` | Random 32 bytes | Flask session signing key for flash messages across requests/workers. |
 | `HOST` (or `FLASK_RUN_HOST`) | `127.0.0.1` | Host interface to bind when running `python final.py`. |
 | `PORT` (or `FLASK_RUN_PORT`) | `5000` | Port to listen on when running `python final.py`. |
 | `BASE_DIR` (or `SORT_MEMORIES_BASE_DIR`) | Current working directory | Base path used to resolve relative paths and default storage locations. |
 | `SAVED_DATA_FOLDER` | `<BASE_DIR>/saved_data` | Directory where matched group photos are saved and served from. |
 | `UPLOAD_TEMP_DIR` (or `TEMP_DIR`) | System temp directory | Parent directory for per-request temporary upload staging folders. |
-| `KNOWN_ENCODINGS_PATH` | `<BASE_DIR>/known_encodings.npy` | Path to stored reference face encodings. |
+| `ENROLLMENT_ARCHIVE_PATH` | `<BASE_DIR>/enrollment.npz` | Path to the named-people enrollment archive. |
+| `KNOWN_ENCODINGS_PATH` | `<BASE_DIR>/known_encodings.npy` | Legacy reference face encodings path (used for import if no archive exists). |
 | `KNOWN_LABELS_PATH` | `<BASE_DIR>/known_labels.npy` | Path to stored reference face labels. |
 | `MATCH_DISTANCE` (or `FACE_MATCH_TOLERANCE`) | `0.5` | Face distance threshold for matches (must be `> 0`; lower is stricter). |
 | `MAX_DASHBOARD_PHOTOS` | `12` | Maximum number of kept photos shown on the home dashboard. |
