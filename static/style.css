@@ -589,6 +589,12 @@ a:hover {
   margin-top: 0.875rem;
 }
 
+.selection-bar[hidden],
+.btn[hidden],
+[hidden] {
+  display: none !important;
+}
+
 .selection-bar {
   display: flex;
   align-items: center;
