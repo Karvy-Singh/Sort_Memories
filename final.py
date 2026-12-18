@@ -196,7 +196,7 @@ def update_enrollment(data, person_id, action, files):
             raise ValueError("Import the existing references first.")
         return "References imported. You can now rename each person."
 
-    if action in ("remove", "replace") and request.form.get("confirm") != "yes":
+    if action in ("remove", "replace", "remove_photo") and request.form.get("confirm") != "yes":
         raise ValueError("Confirm removal or replacement first.")
 
     name = request.form.get("name", "").strip()
@@ -210,6 +210,9 @@ def update_enrollment(data, person_id, action, files):
     if action == "rename":
         data.names[person_id] = name
         return "Name updated."
+    if action == "remove_photo":
+        data.remove_reference(person_id, request.form.get("reference"))
+        return "Reference photo removed."
     if action == "remove":
         data.clear_faces(person_id)
         del data.names[person_id]
@@ -236,7 +239,7 @@ def upload_file():
     person_id = request.args.get("person_id", type=int)
     action = request.form.get("action")
     files = []
-    if request.method == 'POST' and action not in ("import", "rename", "remove"):
+    if request.method == 'POST' and action not in ("import", "rename", "remove", "remove_photo"):
         files, error = get_files()
         if error:
             flash(error)
@@ -249,6 +252,8 @@ def upload_file():
                 message = update_enrollment(data, person_id, action, files)
                 data.save()
                 flash(message)
+                if action == "remove_photo":
+                    return redirect(url_for("upload_file", person_id=person_id))
                 return redirect(url_for("upload_file"))
     except ValueError as error:
         flash(str(error))
@@ -260,8 +265,12 @@ def upload_file():
         return redirect(url_for("upload_file", person_id=person_id))
 
     references = defaultdict(list)
-    for owner, preview in zip(data.encoding_ids, data.previews, strict=True):
-        references[owner].append(b64encode(preview).decode("ascii") if preview else None)
+    for index, owner in enumerate(data.encoding_ids):
+        preview = data.previews[index]
+        references[owner].append({
+            "image": b64encode(preview).decode("ascii") if preview else None,
+            "key": data.reference_key(index) if owner == person_id else None,
+        })
     return render_template(
         "face_detect.html", data=data, people=data.display_names(),
         references=references, selected=person_id,
