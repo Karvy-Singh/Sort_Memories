@@ -1,39 +1,44 @@
 {% extends "base.html" %}
+
 {% block title %}Sort photos{% endblock %}
-{% block heading %}Sort your photos{% endblock %}
-{% block intro %}Upload group photos{% endblock %}
-{% block drop_zone_text %}Drop photos here, or choose files{% endblock %}
-{% block submit_label %}Sort photos{% endblock %}
-{% block fetch_url %}/recog{% endblock %}
+
+{% block kicker %}
+<p class="kicker">Step 02 of 02</p>
+{% endblock %}
+
+{% block heading %}Sort your group photos{% endblock %}
+
+{% block intro %}
+<p class="lead">Upload group photos to filter. Any image containing every enrolled person is copied into your kept photos.</p>
+{% endblock %}
+
 {% block notice %}
     {% if people %}
-        <p class="notice">Enrolled people · {{ people.values() | join(', ') }}<br>
-            <a href="{{ url_for('upload_file') }}">Manage people</a>
-        </p>
+        <div class="notice">
+            <p class="notice-title">Enrolled people · {{ people.values() | join(', ') }}</p>
+            <div class="btn-row">
+                <a class="btn btn-secondary" href="{{ url_for('upload_file') }}">Manage people</a>
+            </div>
+        </div>
     {% else %}
         <div class="notice" role="alert">
-            <strong>No people added yet</strong>
+            <p class="notice-title">No people added yet</p>
             <p>Add people before sorting your photos.</p>
-            <a href="{{ url_for('upload_file') }}">Add people</a>
+            <div class="btn-row">
+                <a class="btn btn-primary" href="{{ url_for('upload_file') }}">Add people</a>
+            </div>
         </div>
     {% endif %}
 {% endblock %}
-{% block locked %}{{ 'false' if people else 'true' }}{% endblock %}
-{% block extra_content %}
-<div class="results-link-container">
-    <a href="{{ url_for('results') }}" class="next">
-        View Matched Results
-    </a>
-</div>
 
-<style>
-.results-link-container {
-    width: 100%;
-    display: flex;
-    justify-content: center;
-    margin: 30px auto;
-    padding: 0 15px;
-    box-sizing: border-box;
-}
-</style>
+{% block locked %}{{ 'false' if people else 'true' }}{% endblock %}
+{% block drop_zone_text %}Drop group photos here, or choose files{% endblock %}
+{% block submit_label %}Sort photos{% endblock %}
+{% block fetch_url %}/recog{% endblock %}
+{% block submit_mode %}fetch{% endblock %}
+
+{% block extra_content %}
+<div class="btn-row">
+    <a href="{{ url_for('results') }}" class="btn btn-secondary">View Matched Results</a>
+</div>
 {% endblock %}

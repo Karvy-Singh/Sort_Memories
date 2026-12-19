@@ -1,22 +1,37 @@
 {% extends "base.html" %}
+
 {% block title %}Add people{% endblock %}
+
+{% block kicker %}
+<p class="kicker">Step 01 of 02</p>
+{% endblock %}
+
 {% block heading %}Add the people to look for{% endblock %}
-{% block intro %}Add one person at a time. Choose one or more photos showing only their face.{% endblock %}
-{% set editing = selected in people %}
+
+{% block intro %}
+<p class="lead">Add one person at a time. Choose one or more clear portraits showing only their face.</p>
+{% endblock %}
+
+{% set editing = people is defined and selected in people %}
 
 {% macro confirm_button(action, label, question, single=False) %}
-    <button type="button" class="{{ 'remove' if single else 'quiet' }}" aria-label="{{ label }}"
+    <button type="button" class="{{ 'file-remove' if single else 'btn btn-secondary' }}" aria-label="{{ label }}"
             onclick="this.nextElementSibling.showModal()">{{ '×' if single else label }}</button>
-    <dialog class="picker" aria-label="{{ label }}">
+    <dialog class="confirm-dialog" aria-label="{{ label }}">
         <p>{{ question }}</p>
         <input type="hidden" name="confirm" value="yes">
-        <button type="button" class="quiet" onclick="this.closest('dialog').close()">Cancel</button>
-        <button class="primary" name="action" value="{{ action }}" formnovalidate>Confirm</button>
+        <div class="btn-row">
+            <button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Cancel</button>
+            <button type="submit" class="btn btn-primary" name="action" value="{{ action }}" formnovalidate>Confirm</button>
+        </div>
     </dialog>
 {% endmacro %}
 
+{% block submit_mode %}form{% endblock %}
+{% block drop_zone_text %}Drop reference portraits here, or choose files{% endblock %}
+
 {% block submit_button %}
-    <button class="primary" id="submitBtn" name="action" value="{{ 'add' if editing else 'create' }}" disabled>
+    <button type="submit" class="btn btn-primary" id="submitBtn" name="action" value="{{ 'add' if editing else 'create' }}" disabled>
         {{ 'Add photos' if editing else 'Add person' }}
     </button>
     {% if editing %}
@@ -26,53 +41,70 @@
 
 {% block page_content %}
 {% if data and data.legacy %}
-    <form method="post">
+    <div class="notice">
+        <p class="notice-title">Existing references found</p>
         <p>Import saved faces to edit people or add photos. The original files will be kept.</p>
-        <button class="primary" name="action" value="import">Import existing references</button>
-    </form>
+        <form method="post" class="btn-row">
+            <button type="submit" class="btn btn-primary" name="action" value="import">Import existing references</button>
+        </form>
+    </div>
 {% elif data %}
-    <form method="post" enctype="multipart/form-data">
+    <form method="post" enctype="multipart/form-data" class="enroll-form">
         {% if editing %}
-            <p>{{ people[selected] }} · <a href="{{ url_for('upload_file') }}">New person</a></p>
+            <div class="editing-banner">
+                <span>Editing <strong>{{ people[selected] }}</strong></span>
+                <a class="btn btn-secondary" href="{{ url_for('upload_file') }}">New person</a>
+            </div>
         {% else %}
-            <p><label>Name <input class="name-field" name="name" required maxlength="80"></label></p>
+            <div class="field-row">
+                <label class="field-label" for="personName">Person name</label>
+                <input id="personName" class="name-field" name="name" required maxlength="80" placeholder="e.g. Rahul">
+            </div>
         {% endif %}
         {{ super() }}
     </form>
+
     {% if editing %}
-        <form method="post" class="rename">
-            <label>Name
-                <input class="name-field" name="name" required maxlength="80" value="{{ data.names[selected] }}">
-            </label>
-            <button class="primary" name="action" value="rename">Rename</button>
-            {{ confirm_button('remove', 'Remove person', 'Remove ' ~ people[selected] ~ ' and all their photos?') }}
+        <form method="post" class="rename-form">
+            <div class="field-row">
+                <label class="field-label" for="renamePerson">Name</label>
+                <input id="renamePerson" class="name-field" name="name" required maxlength="80" value="{{ data.names[selected] }}">
+            </div>
+            <div class="btn-row">
+                <button type="submit" class="btn btn-secondary" name="action" value="rename">Rename</button>
+                {{ confirm_button('remove', 'Remove person', 'Remove ' ~ people[selected] ~ ' and all their photos?') }}
+            </div>
         </form>
     {% endif %}
 {% endif %}
 
 {% if people %}
-    <h2>Enrolled people</h2>
-    <ul class="people">
+    <div class="section-head">
+        <h2>Enrolled people</h2>
+        <span class="section-meta">{{ people|length }} {{ 'person' if people|length == 1 else 'people' }}</span>
+    </div>
+    <ul class="people-list">
         {% for person_id, name in people.items() %}
             {% set photos = references[person_id] %}
-            <li>{{ name }} · {{ photos|length }} photo{{ 's' if photos|length != 1 }}
-                {% if not data.legacy %}
-                    <a href="{{ url_for('upload_file', person_id=person_id) }}">Add photos or edit</a>
-                {% endif %}
+            <li class="person-card">
+                <div class="person-head">
+                    <span class="person-title">{{ name }} · {{ photos|length }} photo{{ 's' if photos|length != 1 }}</span>
+                    {% if not data.legacy %}
+                        <a class="btn btn-secondary" href="{{ url_for('upload_file', person_id=person_id) }}">Add photos or edit</a>
+                    {% endif %}
+                </div>
                 {% set managing = editing and selected == person_id and not data.legacy %}
                 {% if managing or photos|selectattr('image')|list %}
-                    <ul class="files" aria-label="Reference photos for {{ name }}">
+                    <ul class="preview-grid" aria-label="Reference photos for {{ name }}">
                         {% for photo in photos %}
                             {% if photo.image or managing %}
-                                <li>
-                                    <div class="stamp">
-                                        {% if photo.image %}
-                                            <img src="data:image/jpeg;base64,{{ photo.image }}" loading="lazy"
-                                                 alt="{{ name }} reference photo {{ loop.index }}">
-                                        {% else %}
-                                            <span>Reference {{ loop.index }} · No preview</span>
-                                        {% endif %}
-                                    </div>
+                                <li class="preview-item">
+                                    {% if photo.image %}
+                                        <img src="data:image/jpeg;base64,{{ photo.image }}" loading="lazy"
+                                             alt="{{ name }} reference photo {{ loop.index }}">
+                                    {% else %}
+                                        <span class="preview-placeholder">Reference {{ loop.index }} · No preview</span>
+                                    {% endif %}
                                     {% if managing and photos|length > 1 %}
                                         <form method="post">
                                             <input type="hidden" name="reference" value="{{ photo.key }}">
@@ -86,23 +118,19 @@
                     </ul>
                 {% endif %}
                 {% if managing and photos|length == 1 %}
-                    <small>One reference is required. To remove the last one, replace photos or remove the person.</small>
+                    <p class="person-note">One reference is required. To remove the last one, replace photos or remove the person.</p>
                 {% elif photos|rejectattr('image')|list %}
-                    <small>Older references have no saved preview.</small>
+                    <p class="person-note">Older references have no saved preview.</p>
                 {% endif %}
             </li>
         {% endfor %}
     </ul>
-    <a class="next" href="{{ url_for('facerecog_process') }}">Continue to recognition</a>
+    <div class="btn-row">
+        <a class="btn btn-primary" href="{{ url_for('facerecog_process') }}">Continue to recognition</a>
+    </div>
 {% endif %}
 {% endblock %}
 
 {% block scripts %}
     {% if data and not data.legacy %}{{ super() }}{% endif %}
-{% endblock %}
-
-{% block submit_handler %}
-    submitBtn.form.addEventListener('formdata', event => {
-        selected.forEach(file => event.formData.append('files[]', file));
-    });
 {% endblock %}
