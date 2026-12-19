@@ -320,8 +320,7 @@
         <nav aria-label="Steps">
             <a href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}aria-current="page"{% endif %}>Home</a>
             <a href="{{ url_for('upload_file') }}" {% if request.endpoint == 'upload_file' %}aria-current="page"{% endif %}>Add people</a>
-            <a href="{{ url_for('facerecog_process') }}" {% if request.endpoint == 'facerecog_process' %}aria-current="page"{% endif %}>Sort photos</a>
-        </nav>
+            <a href="{{ url_for('facerecog_process') }}" {% if request.endpoint in ['facerecog_process', 'results'] %}aria-current="page"{% endif %}>Sort photos</a>            </nav>
         <button type="button" class="style-btn" id="styleBtn" aria-haspopup="dialog">Style</button>
     </div>
 </header>
@@ -357,6 +356,7 @@
 
         <div id="status" role="status" aria-live="polite"></div>
         {% endblock %}
+        {% block extra_content %}{% endblock %}
     </div>
 </main>
 

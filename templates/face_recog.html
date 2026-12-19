@@ -1,10 +1,10 @@
-{% extends "base.html" %} 
-{% block title %}Sort photos{% endblock %} 
-{% block heading %}Sort your photos{% endblock %} 
-{% block intro %}Upload group photos{% endblock %} 
-{% block drop_zone_text %}Drop photos here, or choose files{% endblock %} 
-{% block submit_label %}Sort photos{% endblock %} 
-{% block fetch_url %}/recog{% endblock %} 
+{% extends "base.html" %}
+{% block title %}Sort photos{% endblock %}
+{% block heading %}Sort your photos{% endblock %}
+{% block intro %}Upload group photos{% endblock %}
+{% block drop_zone_text %}Drop photos here, or choose files{% endblock %}
+{% block submit_label %}Sort photos{% endblock %}
+{% block fetch_url %}/recog{% endblock %}
 {% block notice %}
     {% if people %}
         <p class="notice">Enrolled people · {{ people.values() | join(', ') }}<br>
@@ -19,3 +19,21 @@
     {% endif %}
 {% endblock %}
 {% block locked %}{{ 'false' if people else 'true' }}{% endblock %}
+{% block extra_content %}
+<div class="results-link-container">
+    <a href="{{ url_for('results') }}" class="next">
+        View Matched Results
+    </a>
+</div>
+
+<style>
+.results-link-container {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    margin: 30px auto;
+    padding: 0 15px;
+    box-sizing: border-box;
+}
+</style>
+{% endblock %}

@@ -180,9 +180,8 @@ def test_group_skips_unsupported_file(enrolled_client):
     response = enrolled_client.post("/recog", data={
         "files[]": (io.BytesIO(b"not an image"), "document.txt")
     })
-    result = response.get_json()["results"][0]
-    assert result["status"] == "skipped"
-    assert "Only JPG" in result["reason"]
+    assert response.status_code == 400
+    assert "Only JPG" in response.get_json()["error"]
 
 
 def test_reference_with_no_face_shows_feedback(client, monkeypatch):
@@ -191,6 +190,7 @@ def test_reference_with_no_face_shows_feedback(client, monkeypatch):
         "load_image_file",
         lambda path: np.zeros((100, 100, 3), dtype=np.uint8)
     )
+
     monkeypatch.setattr(
         final.face_recognition,
         "face_locations",
