@@ -9,11 +9,10 @@ def results_client(tmp_path, monkeypatch):
     results_dir = tmp_path / "saved_data"
     results_dir.mkdir()
 
-    monkeypatch.setattr(
-        final, "SAVED_DATA_FOLDER", str(results_dir)
+    monkeypatch.setitem(
+        final.facerecog.config, "SAVED_DATA_FOLDER", str(results_dir)
     )
-
-    final.facerecog.config["TESTING"] = True
+    monkeypatch.setitem(final.facerecog.config, "TESTING", True)
 
     with final.facerecog.test_client() as client:
         yield client, results_dir
@@ -155,20 +154,22 @@ def setup_recognition_test(monkeypatch, tmp_path):
     for folder in (upload_dir, upload_dir_2, results_dir):
         folder.mkdir(exist_ok=True)
 
-    monkeypatch.setattr(final, "UPLOAD_FOLDER", str(upload_dir))
-    monkeypatch.setattr(final, "UPLOAD_FOLDER_2", str(upload_dir_2))
-    monkeypatch.setattr(final, "SAVED_DATA_FOLDER", str(results_dir))
+    monkeypatch.setitem(final.facerecog.config, "UPLOAD_FOLDER", str(upload_dir))
+    monkeypatch.setitem(final.facerecog.config, "UPLOAD_FOLDER_2", str(upload_dir_2))
+    monkeypatch.setitem(final.facerecog.config, "SAVED_DATA_FOLDER", str(results_dir))
 
     encodings_path = tmp_path / "known_encodings.npy"
     labels_path = tmp_path / "known_labels.npy"
+    archive_path = tmp_path / "enrollment.npz"
 
     import numpy as np
 
     np.save(encodings_path, np.array([[0.1, 0.2, 0.3]]))
     np.save(labels_path, np.array([1]))
 
-    monkeypatch.setattr(final, "KNOWN_ENCODINGS_PATH", str(encodings_path))
-    monkeypatch.setattr(final, "KNOWN_LABELS_PATH", str(labels_path))
+    monkeypatch.setitem(final.facerecog.config, "KNOWN_ENCODINGS_PATH", str(encodings_path))
+    monkeypatch.setitem(final.facerecog.config, "KNOWN_LABELS_PATH", str(labels_path))
+    monkeypatch.setitem(final.facerecog.config, "ENROLLMENT_ARCHIVE_PATH", str(archive_path))
 
     monkeypatch.setattr(
         final.face_recognition,
