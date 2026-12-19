@@ -18,6 +18,7 @@ if importlib.util.find_spec("face_recognition") is None:
     _stub.face_locations = lambda image: []
     _stub.face_encodings = lambda image, locations: []
     _stub.face_distance = lambda known, enc: np.array([])
+    _stub.compare_faces = lambda known, face, tolerance=0.6: []
     sys.modules["face_recognition"] = _stub
 
 import final
@@ -33,11 +34,15 @@ def make_image_bytes(image_format="JPEG"):
 
 def make_isolated_app(tmp_path, **extra):
     saved_dir = tmp_path / "saved"
+    upload_dir = tmp_path / "uploads"
+    upload_dir_2 = tmp_path / "uploads2"
     temp_dir = tmp_path / "tmp_uploads"
     data_dir = tmp_path / "encodings"
     settings = {
         "TESTING": True,
         "DEBUG": False,
+        "UPLOAD_FOLDER": str(upload_dir),
+        "UPLOAD_FOLDER_2": str(upload_dir_2),
         "SAVED_DATA_FOLDER": str(saved_dir),
         "UPLOAD_TEMP_DIR": str(temp_dir),
         "ENROLLMENT_ARCHIVE_PATH": str(data_dir / "enrollment.npz"),
@@ -61,6 +66,8 @@ def test_default_configuration_values(monkeypatch):
         "FLASK_RUN_PORT",
         "SORT_MEMORIES_BASE_DIR",
         "BASE_DIR",
+        "UPLOAD_FOLDER",
+        "UPLOAD_FOLDER_2",
         "SAVED_DATA_FOLDER",
         "UPLOAD_TEMP_DIR",
         "TEMP_DIR",
@@ -86,6 +93,8 @@ def test_default_configuration_values(monkeypatch):
     assert cfg["HOST"] == "127.0.0.1"
     assert cfg["PORT"] == 5000
     assert cfg["UPLOAD_TEMP_DIR"] is None
+    assert cfg["UPLOAD_FOLDER"] == os.path.join(os.getcwd(), "uploads")
+    assert cfg["UPLOAD_FOLDER_2"] == os.path.join(os.getcwd(), "uploads2")
     assert cfg["SAVED_DATA_FOLDER"] == os.path.join(os.getcwd(), "saved_data")
     assert cfg["ENROLLMENT_ARCHIVE_PATH"] == os.path.join(os.getcwd(), "enrollment.npz")
     assert cfg["KNOWN_ENCODINGS_PATH"] == os.path.join(os.getcwd(), "known_encodings.npy")
@@ -102,6 +111,8 @@ def test_environment_variable_overrides(monkeypatch, tmp_path):
     base_dir = tmp_path / "workspace"
     monkeypatch.setenv("BASE_DIR", str(base_dir))
     monkeypatch.setenv("SECRET_KEY", "test-secret-key")
+    monkeypatch.setenv("UPLOAD_FOLDER", "up1")
+    monkeypatch.setenv("UPLOAD_FOLDER_2", "up2")
     monkeypatch.setenv("SAVED_DATA_FOLDER", "results")
     monkeypatch.setenv("UPLOAD_TEMP_DIR", "staging")
     monkeypatch.setenv("ENROLLMENT_ARCHIVE_PATH", "store/people.npz")
@@ -120,6 +131,8 @@ def test_environment_variable_overrides(monkeypatch, tmp_path):
 
     assert cfg["SECRET_KEY"] == "test-secret-key"
     assert cfg["BASE_DIR"] == str(base_dir)
+    assert cfg["UPLOAD_FOLDER"] == str(base_dir / "up1")
+    assert cfg["UPLOAD_FOLDER_2"] == str(base_dir / "up2")
     assert cfg["SAVED_DATA_FOLDER"] == str(base_dir / "results")
     assert cfg["UPLOAD_TEMP_DIR"] == str(base_dir / "staging")
     assert cfg["ENROLLMENT_ARCHIVE_PATH"] == str(base_dir / "store" / "people.npz")
@@ -229,8 +242,8 @@ def test_enrollment_and_recog_use_configured_paths(tmp_path, monkeypatch):
     assert recog_resp.status_code == 200
     assert recog_resp.get_json()["saved"] == 1
     assert len(seen_recog_paths) == 1
-    assert os.path.commonpath([seen_recog_paths[0], app.config["UPLOAD_TEMP_DIR"]]) == app.config["UPLOAD_TEMP_DIR"]
-    assert not os.path.exists(seen_recog_paths[0])  # temporary staging dir cleaned up
+    assert os.path.commonpath([seen_recog_paths[0], app.config["UPLOAD_FOLDER_2"]]) == app.config["UPLOAD_FOLDER_2"]
+    assert not os.path.exists(seen_recog_paths[0])  # staging file cleaned up
     assert os.path.isfile(os.path.join(app.config["SAVED_DATA_FOLDER"], "group.jpg"))
 
 

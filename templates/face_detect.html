@@ -4,8 +4,9 @@
 {% block intro %}Add one person at a time. Choose one or more photos showing only their face.{% endblock %}
 {% set editing = selected in people %}
 
-{% macro confirm_button(action, label, question) %}
-    <button type="button" class="quiet" onclick="this.nextElementSibling.showModal()">{{ label }}</button>
+{% macro confirm_button(action, label, question, single=False) %}
+    <button type="button" class="{{ 'remove' if single else 'quiet' }}" aria-label="{{ label }}"
+            onclick="this.nextElementSibling.showModal()">{{ '×' if single else label }}</button>
     <dialog class="picker" aria-label="{{ label }}">
         <p>{{ question }}</p>
         <input type="hidden" name="confirm" value="yes">
@@ -58,17 +59,35 @@
                 {% if not data.legacy %}
                     <a href="{{ url_for('upload_file', person_id=person_id) }}">Add photos or edit</a>
                 {% endif %}
-                {% if photos|select|list %}
+                {% set managing = editing and selected == person_id and not data.legacy %}
+                {% if managing or photos|selectattr('image')|list %}
                     <ul class="files" aria-label="Reference photos for {{ name }}">
-                        {% for photo in photos if photo %}
-                            <li><div class="stamp">
-                                <img src="data:image/jpeg;base64,{{ photo }}" loading="lazy"
-                                     alt="{{ name }} reference photo {{ loop.index }}">
-                            </div></li>
+                        {% for photo in photos %}
+                            {% if photo.image or managing %}
+                                <li>
+                                    <div class="stamp">
+                                        {% if photo.image %}
+                                            <img src="data:image/jpeg;base64,{{ photo.image }}" loading="lazy"
+                                                 alt="{{ name }} reference photo {{ loop.index }}">
+                                        {% else %}
+                                            <span>Reference {{ loop.index }} · No preview</span>
+                                        {% endif %}
+                                    </div>
+                                    {% if managing and photos|length > 1 %}
+                                        <form method="post">
+                                            <input type="hidden" name="reference" value="{{ photo.key }}">
+                                            {{ confirm_button('remove_photo', 'Remove photo ' ~ loop.index ~ ' for ' ~ name,
+                                                'Remove reference photo ' ~ loop.index ~ ' for ' ~ name ~ '?', true) }}
+                                        </form>
+                                    {% endif %}
+                                </li>
+                            {% endif %}
                         {% endfor %}
                     </ul>
                 {% endif %}
-                {% if none in photos %}
+                {% if managing and photos|length == 1 %}
+                    <small>One reference is required. To remove the last one, replace photos or remove the person.</small>
+                {% elif photos|rejectattr('image')|list %}
                     <small>Older references have no saved preview.</small>
                 {% endif %}
             </li>

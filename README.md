@@ -75,6 +75,8 @@ Runtime settings are loaded in `config.py` from environment variables with safe 
 | `HOST` (or `FLASK_RUN_HOST`) | `127.0.0.1` | Host interface to bind when running `python final.py`. |
 | `PORT` (or `FLASK_RUN_PORT`) | `5000` | Port to listen on when running `python final.py`. |
 | `BASE_DIR` (or `SORT_MEMORIES_BASE_DIR`) | Current working directory | Base path used to resolve relative paths and default storage locations. |
+| `UPLOAD_FOLDER` | `<BASE_DIR>/uploads` | Reference upload directory path. |
+| `UPLOAD_FOLDER_2` | `<BASE_DIR>/uploads2` | Staging directory for group photo uploads during recognition. |
 | `SAVED_DATA_FOLDER` | `<BASE_DIR>/saved_data` | Directory where matched group photos are saved and served from. |
 | `UPLOAD_TEMP_DIR` (or `TEMP_DIR`) | System temp directory | Parent directory for per-request temporary upload staging folders. |
 | `ENROLLMENT_ARCHIVE_PATH` | `<BASE_DIR>/enrollment.npz` | Path to the named-people enrollment archive. |

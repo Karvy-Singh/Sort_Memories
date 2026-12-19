@@ -1,5 +1,6 @@
 from collections import Counter
 from dataclasses import dataclass
+from hashlib import sha256
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from threading import Lock
@@ -42,6 +43,24 @@ class Enrollment:
         self.encoding_ids = np.append(self.encoding_ids, [person_id] * len(faces))
         self.previews = np.concatenate((self.previews, previews))
         return person_id
+
+    def reference_key(self, index):
+        # A stale edit page must not remove a different photo after a replacement.
+        digest = sha256(self.encodings[index].tobytes())
+        digest.update(self.previews[index])
+        return f"{index}-{digest.hexdigest()}"
+
+    def remove_reference(self, person_id, key):
+        indices = np.flatnonzero(self.encoding_ids == person_id)
+        if len(indices) <= 1:
+            raise ValueError("Keep one reference. Replace photos or remove the person instead.")
+        for index in indices:
+            if self.reference_key(index) == key:
+                self.encodings = np.delete(self.encodings, index, axis=0)
+                self.encoding_ids = np.delete(self.encoding_ids, index)
+                self.previews = np.delete(self.previews, index)
+                return
+        raise ValueError("This photo has changed. Reload the page and try again.")
 
     def clear_faces(self, person_id):
         keep = self.encoding_ids != person_id

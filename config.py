@@ -175,6 +175,20 @@ def load_config(config_override=None):
         else os.path.join(base_dir, 'saved_data')
     )
 
+    upload_raw = _env_first('UPLOAD_FOLDER')
+    upload_folder = (
+        _resolve_path(upload_raw, base_dir)
+        if upload_raw
+        else os.path.join(base_dir, 'uploads')
+    )
+
+    upload2_raw = _env_first('UPLOAD_FOLDER_2')
+    upload_folder_2 = (
+        _resolve_path(upload2_raw, base_dir)
+        if upload2_raw
+        else os.path.join(base_dir, 'uploads2')
+    )
+
     temp_raw = _env_first('UPLOAD_TEMP_DIR', 'TEMP_DIR')
     upload_temp_dir = _resolve_path(temp_raw, base_dir) if temp_raw else None
 
@@ -219,6 +233,8 @@ def load_config(config_override=None):
         'HOST': _env_first('HOST', 'FLASK_RUN_HOST') or base_cls.HOST,
         'PORT': _env_int(('PORT', 'FLASK_RUN_PORT'), base_cls.PORT, minimum=1, maximum=65535),
         'BASE_DIR': base_dir,
+        'UPLOAD_FOLDER': upload_folder,
+        'UPLOAD_FOLDER_2': upload_folder_2,
         'SAVED_DATA_FOLDER': saved_data_folder,
         'UPLOAD_TEMP_DIR': upload_temp_dir,
         'ENROLLMENT_ARCHIVE_PATH': enrollment_archive_path,
