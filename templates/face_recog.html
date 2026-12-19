@@ -21,7 +21,7 @@
 {% block locked %}{{ 'false' if people else 'true' }}{% endblock %}
 {% block extra_content %}
 <div class="results-link-container">
-    <a href="{{ url_for('results') }}" class="results-button">
+    <a href="{{ url_for('results') }}" class="next">
         View Matched Results
     </a>
 </div>
@@ -34,18 +34,6 @@
     margin: 30px auto;
     padding: 0 15px;
     box-sizing: border-box;
-}
-
-.results-button {
-    display: inline-block;
-    padding: 12px 24px;
-    background-color: #e53935;
-    color: white;
-    text-decoration: none;
-    border-radius: 6px;
-    font-size: 15px;
-    font-weight: 600;
-    text-align: center;
 }
 </style>
 {% endblock %}
