@@ -36,3 +36,9 @@
 {% block submit_label %}Sort photos{% endblock %}
 {% block fetch_url %}/recog{% endblock %}
 {% block submit_mode %}fetch{% endblock %}
+
+{% block extra_content %}
+<div class="btn-row">
+    <a href="{{ url_for('results') }}" class="btn btn-secondary">View Matched Results</a>
+</div>
+{% endblock %}

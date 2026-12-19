@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+
+{% block title %}Matched Memories{% endblock %}
+
+{% block kicker %}
+<p class="kicker">Results gallery</p>
+{% endblock %}
+
+{% block heading %}Your Matched Memories{% endblock %}
+
+{% block intro %}
+<p class="lead">Every photo with everyone you're looking for.</p>
+{% endblock %}
+
+{% block page_content %}
+<div class="results-toolbar">
+    <p class="results-count">
+        {{ images|length }} matched photo{{ 's' if images|length != 1 }}
+    </p>
+
+    <div class="results-actions">
+        <a href="{{ url_for('facerecog_process') }}" class="btn btn-secondary">
+            ← Back to Sort Photos
+        </a>
+
+        {% if images %}
+        <form action="{{ url_for('clear_results') }}"
+              method="POST"
+              onsubmit="return confirm('Are you sure you want to clear all your matched results?');">
+            <button type="submit" class="btn btn-secondary results-clear">
+                Clear Results
+            </button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+{% if images %}
+    <p id="galleryStatus" class="gallery-status"
+       role="status" aria-live="polite">
+        Loading matched photos...
+    </p>
+
+    <ul class="gallery-grid" aria-label="Matched photos">
+        {% for image in images %}
+        <li class="result-card">
+            <div class="result-thumb">
+                <img
+                    src="{{ url_for('view_result_image', filename=image) }}"
+                    alt="Matched photo: {{ image }}"
+                    class="thumbnail"
+                    loading="eager"
+                    data-preview-url="{{ url_for('view_result_image', filename=image) }}"
+                    data-preview-alt="Matched photo: {{ image }}"
+                >
+                <span class="result-cap" title="{{ image }}">{{ image }}</span>
+            </div>
+
+            <div class="card-actions">
+                <button type="button"
+                        class="btn btn-primary preview-btn"
+                        data-preview-url="{{ url_for('view_result_image', filename=image) }}"
+                        data-preview-alt="Matched photo: {{ image }}">
+                    Preview
+                </button>
+
+                <a class="btn btn-secondary download-btn"
+                   href="{{ url_for('download_result_image', filename=image) }}">
+                    Download
+                </a>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+{% else %}
+    <section class="empty-state">
+        <h2>No matched photos yet!</h2>
+        <p>Upload group photos to find your favourite people.</p>
+        <div class="btn-row">
+            <a href="{{ url_for('facerecog_process') }}" class="btn btn-primary">
+                Sort photos
+            </a>
+        </div>
+    </section>
+{% endif %}
+
+<div class="preview-modal" id="previewModal"
+     role="dialog" aria-modal="true"
+     aria-label="Image preview" aria-hidden="true">
+    <button type="button" class="preview-close"
+            id="closePreview" aria-label="Close preview">
+        &times;
+    </button>
+    <img id="previewImage" src="" alt="">
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const modal = document.getElementById('previewModal');
+    const previewImage = document.getElementById('previewImage');
+    const closeButton = document.getElementById('closePreview');
+    let previousFocus = null;
+
+    function openPreview(src, alt) {
+        previousFocus = document.activeElement;
+        previewImage.src = src;
+        previewImage.alt = alt;
+        modal.classList.add('is-open');
+        modal.setAttribute('aria-hidden', 'false');
+        closeButton.focus();
+    }
+
+    function closePreview() {
+        modal.classList.remove('is-open');
+        modal.setAttribute('aria-hidden', 'true');
+        previewImage.src = '';
+
+        if (previousFocus) {
+            previousFocus.focus();
+        }
+    }
+
+    document.querySelectorAll('[data-preview-url]').forEach(element => {
+        element.addEventListener('click', () => {
+            openPreview(
+                element.dataset.previewUrl,
+                element.dataset.previewAlt
+            );
+        });
+    });
+
+    closeButton.addEventListener('click', closePreview);
+
+    modal.addEventListener('click', event => {
+        if (event.target === modal) {
+            closePreview();
+        }
+    });
+
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && modal.classList.contains('is-open')) {
+            closePreview();
+        }
+    });
+
+    const galleryStatus = document.getElementById('galleryStatus');
+    const galleryImages = document.querySelectorAll('.thumbnail');
+
+    let imagesRemaining = galleryImages.length;
+    let failedImages = 0;
+
+    function finishImageLoad(failed = false) {
+        if (failed) failedImages++;
+        imagesRemaining--;
+
+        if (imagesRemaining === 0 && galleryStatus) {
+            galleryStatus.textContent = failedImages > 0
+                ? `${failedImages} photo(s) could not be loaded. They may have been deleted or moved.`
+                : '';
+        }
+    }
+
+    galleryImages.forEach(img => {
+        if (img.complete) {
+            finishImageLoad(img.naturalWidth === 0);
+        } else {
+            img.addEventListener('load', () => finishImageLoad());
+            img.addEventListener('error', () => finishImageLoad(true));
+        }
+    });
+</script>
+{% endblock %}

@@ -39,7 +39,7 @@
                     <a href="{{ url_for('upload_file') }}" {% if request.endpoint == 'upload_file' %}aria-current="page"{% endif %}>
                         <span class="nav-num">01</span> Add people
                     </a>
-                    <a href="{{ url_for('facerecog_process') }}" {% if request.endpoint == 'facerecog_process' %}aria-current="page"{% endif %}>
+                    <a href="{{ url_for('facerecog_process') }}" {% if request.endpoint in ['facerecog_process', 'results'] %}aria-current="page"{% endif %}>
                         <span class="nav-num">02</span> Sort photos
                     </a>
                 </nav>
@@ -102,6 +102,8 @@
         </div>
         {% endif %}
         {% endblock %}
+
+        {% block extra_content %}{% endblock %}
     </main>
 
     {% block scripts %}
