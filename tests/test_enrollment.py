@@ -139,6 +139,39 @@ class EnrollmentTests(unittest.TestCase):
         self.assertIn("2.png — No face", page)
         self.assertEqual(load_enrollment().encoding_ids.tolist(), [1])
 
+    def test_remove_one_photo_only_in_edit_mode(self):
+        self.submit("create", [b"a", b"b"], name="Sam")
+        page = self.submit("create", [b"z", b"y"], name="Sam")
+        self.assertNotIn('value="remove_photo"', page)
+        edit = self.client.get("/upload?person_id=1").get_data(as_text=True)
+        self.assertEqual(edit.count('value="remove_photo"'), 2)
+        original = load_enrollment()
+        key = original.reference_key(0)
+        self.assertIn(key, edit)
+        self.assertNotIn(original.reference_key(2), edit)
+        self.submit("remove_photo", person_id=2, reference=key, confirm="yes")
+        self.submit("remove_photo", person_id=1, reference=key)
+        self.assertEqual(load_enrollment().encoding_ids.tolist(), [1, 1, 2, 2])
+        page = self.submit("remove_photo", person_id=1, reference=key, confirm="yes")
+        self.assertIn("Reference photo removed", page)
+        remaining = load_enrollment()
+        self.assertEqual(remaining.encoding_ids.tolist(), [1, 2, 2])
+        self.assertEqual(remaining.previews.tolist(), original.previews[1:].tolist())
+        self.assertEqual(remaining.encodings.tolist(), original.encodings[1:].tolist())
+        for faces, saved in [(b"az", 0), (b"bz", 1)]:
+            response = self.client.post("/recog", data={"files[]": (photo(faces), "group.png")})
+            self.assertEqual(response.json["saved"], saved)
+        self.submit("remove_photo", person_id=1, reference=remaining.reference_key(0), confirm="yes")
+        self.assertEqual(load_enrollment().encoding_ids.tolist(), [1, 2, 2])
+
+    def test_stale_remove_cannot_delete_a_replacement(self):
+        self.submit("create", [b"a", b"b"], name="Sam")
+        key = load_enrollment().reference_key(0)
+        self.submit("replace", [b"x", b"y"], 1, confirm="yes")
+        page = self.submit("remove_photo", person_id=1, reference=key, confirm="yes")
+        self.assertIn("photo has changed", page)
+        self.assertEqual(load_enrollment().encodings[:, 0].tolist(), list(b"xy"))
+
     def test_confirmed_replacement_and_removal(self):
         self.submit("create", [b"a"], name="Aman")
         original = ARCHIVE.read_bytes()
