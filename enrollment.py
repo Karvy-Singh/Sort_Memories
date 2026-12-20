@@ -68,11 +68,13 @@ class Enrollment:
         self.encoding_ids = self.encoding_ids[keep]
         self.previews = self.previews[keep]
 
-    def save(self):
+    def save(self, archive_path=ARCHIVE):
         if self.encodings.shape[1] != 128:
             raise ValueError("Cannot import these references. Expected 128 values per face.")
+        archive = Path(archive_path)
+        archive.parent.mkdir(parents=True, exist_ok=True)
         # Replace the archive only after the complete file has been written
-        temp = NamedTemporaryFile(dir=ARCHIVE.parent, delete=False)
+        temp = NamedTemporaryFile(dir=archive.parent, delete=False)
         path = Path(temp.name)
         try:
             with temp:
@@ -85,16 +87,16 @@ class Enrollment:
                     next_id=self.next_id,
                     previews=self.previews,
                 )
-            path.replace(ARCHIVE)
+            path.replace(archive)
         finally:
             path.unlink(missing_ok=True)
 
 
-def load_enrollment(faces_path=OLD_FACES, labels_path=OLD_LABELS):
-    faces_path, labels_path = Path(faces_path), Path(labels_path)
+def load_enrollment(faces_path=OLD_FACES, labels_path=OLD_LABELS, archive_path=ARCHIVE):
+    faces_path, labels_path, archive = Path(faces_path), Path(labels_path), Path(archive_path)
     try:
-        if ARCHIVE.exists():
-            with np.load(ARCHIVE, allow_pickle=False) as data:
+        if archive.exists():
+            with np.load(archive, allow_pickle=False) as data:
                 ids = data["people_ids"].tolist()
                 names = dict(zip(ids, data["people_names"].tolist(), strict=True))
                 labels = data["encoding_ids"]

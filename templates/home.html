@@ -1,114 +1,127 @@
 {% extends "base.html" %}
 
-{% block title %}Overview{% endblock %}
+{% block title %}Dashboard{% endblock %}
 
 {% block kicker %}
-<p class="kicker">Photo sorting workflow</p>
+<p class="kicker">Overview</p>
 {% endblock %}
 
-{% block heading %}Find group photos with everyone in them{% endblock %}
+{% block heading %}
+Your memories, organised.
+{% endblock %}
 
 {% block intro %}
-<p class="lead">Add one clear reference photo for each person, then run a batch of group photos to keep only the pictures where everyone appears.</p>
+Looking for your friends in photos? We got you!
 {% endblock %}
 
 {% block page_content %}
-<section class="stats-strip" aria-label="Current summary">
-    <div class="stat-item">
-        <span class="stat-label">Registered people</span>
+<section class="dashboard-stats" aria-label="Your statistics">
+
+    <article class="stat-card tape t-blue">
+        <span class="description">Registered people</span>
+
         <p class="number">{{ registered_people }}</p>
-    </div>
-    <div class="stat-item">
-        <span class="stat-label">Kept photos</span>
+
+        <span class="description">
+            People available for recognition
+        </span>
+    </article>
+
+    <article class="stat-card tape t-yellow">
+        <span class="description">Photos sorted</span>
+
         <p class="number">{{ sorted_photos }}</p>
-    </div>
+
+        <span class="description">
+            Photographs saved successfully
+        </span>
+    </article>
+
 </section>
 
-<div class="section-head">
-    <h2>Workflow</h2>
-    <span class="section-meta">{% if has_people %}Ready to sort{% else %}Start at step 01{% endif %}</span>
-</div>
+{% if not has_people %}
+    <div class="setup-notice" role="status">
+        <strong>Get started</strong>
+        <p>
+            Upload photographs of people you want to find, then sort your group photographs with ease!
+        </p>
+    </div>
+{% endif %}
 
-<ol class="step-list">
-    <li class="step-row {% if not has_people %}is-next{% endif %}">
-        <span class="step-num">01</span>
-        <div class="step-body">
-            <h3>Add people</h3>
-            <p>Upload one reference photo per person you want to match.</p>
-            <span class="step-state {% if has_people %}is-ready{% endif %}">
-                {% if has_people %}
-                    {{ registered_people }} {{ 'person' if registered_people == 1 else 'people' }} saved
-                {% else %}
-                    Not set up yet
-                {% endif %}
-            </span>
+<section class="dashboard-actions" aria-label="Workflow steps">
+
+    <article class="action-card">
+        <div>
+            <h2>1. Add People</h2>
+            <p>
+                Upload photographs to register
+                the people you want to recognise.
+            </p>
         </div>
-        <div class="step-action">
-            <a class="btn {% if has_people %}btn-secondary{% else %}btn-primary{% endif %}" href="{{ url_for('upload_file') }}">
-                {% if has_people %}Update people{% else %}Add people{% endif %}
+
+        <a href="{{ url_for('upload_file') }}">
+            Add people
+        </a>
+    </article>
+
+    <article class="action-card">
+        <div>
+            <h2>2. Sort Photos</h2>
+            <p>
+                Upload photographs and find
+                pictures with all or any of the people you select.
+            </p>
+        </div>
+
+        {% if has_people %}
+            <a href="{{ url_for('facerecog_process') }}">
+                Sort photos
             </a>
-        </div>
-    </li>
+        {% else %}
+            <a href="{{ url_for('upload_file') }}">
+                Add people first
+            </a>
+        {% endif %}
+    </article>
 
-    <li class="step-row {% if has_people %}is-next{% endif %}">
-        <span class="step-num">02</span>
-        <div class="step-body">
-            <h3>Sort group photos</h3>
-            <p>Keep only the photos that contain every registered person.</p>
-            <span class="step-state {% if has_people %}is-ready{% endif %}">
-                {% if has_people %}
-                    Ready for group photos
+</section>
+
+<div class="kept-head">
+    <div>
+        <h2 class="kept-heading">Your Photos</h2>
+        {% if photos %}
+            <p class="kept-note">
+                {% if sorted_photos > photos|length %}
+                    Your {{ photos|length }} newest of {{ sorted_photos }} kept photos
                 {% else %}
-                    Requires step 01
+                    Photos that matched your selection
                 {% endif %}
-            </span>
-        </div>
-        <div class="step-action">
-            {% if has_people %}
-                <a class="btn btn-primary" href="{{ url_for('facerecog_process') }}">Sort photos</a>
-            {% else %}
-                <span class="section-meta">Add people first</span>
-            {% endif %}
-        </div>
-    </li>
-</ol>
-
-<div class="section-head">
-    <h2>Kept photos</h2>
+            </p>
+        {% endif %}
+    </div>
     {% if photos %}
-        <span class="section-meta">
-            {% if sorted_photos > photos|length %}
-                Showing {{ photos|length }} newest of {{ sorted_photos }}
-            {% else %}
-                {{ sorted_photos }} {{ 'photo' if sorted_photos == 1 else 'photos' }}
-            {% endif %}
-        </span>
+        <a class="quiet" href="{{ url_for('results') }}">Open results gallery</a>
     {% endif %}
 </div>
 
 {% if photos %}
-    <ul class="photo-grid">
+    <ul class="kept-grid">
         {% for name in photos %}
-            <li class="photo-card">
+            <li class="tape">
                 <a href="{{ url_for('saved_file', filename=name) }}" target="_blank" rel="noopener">
-                    <img src="{{ url_for('saved_file', filename=name) }}" alt="Kept photo {{ name }}" loading="lazy">
-                    <span class="photo-name" title="{{ name }}">{{ name }}</span>
+                    <div class="stamp">
+                        <img src="{{ url_for('saved_file', filename=name) }}" alt="Kept photo {{ name }}" loading="lazy">
+                        <span class="cap">{{ name }}</span>
+                    </div>
                 </a>
             </li>
         {% endfor %}
     </ul>
 {% else %}
-    <div class="empty-state">
-        <p>No kept photos yet. {% if has_people %}Upload group photos in step 02 to see matches here.{% else %}Add your reference people in step 01, then sort your group photos.{% endif %}</p>
-        <div class="btn-row">
-            {% if has_people %}
-                <a class="btn btn-primary" href="{{ url_for('facerecog_process') }}">Sort group photos</a>
-            {% else %}
-                <a class="btn btn-primary" href="{{ url_for('upload_file') }}">Add people</a>
-            {% endif %}
-        </div>
-    </div>
+    <p class="kept-empty">Nothing kept yet. Sorted photos will show up here.</p>
 {% endif %}
+
 {% endblock %}
 
-{% block scripts %}{% endblock %}
+{% block scripts %}
+{% endblock %}

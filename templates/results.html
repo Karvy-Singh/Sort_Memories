@@ -1,16 +1,9 @@
 {% extends "base.html" %}
 
 {% block title %}Matched Memories{% endblock %}
-
-{% block kicker %}
-<p class="kicker">Results gallery</p>
-{% endblock %}
-
+{% block kicker %}<p class="kicker">Results gallery</p>{% endblock %}
 {% block heading %}Your Matched Memories{% endblock %}
-
-{% block intro %}
-<p class="lead">Every photo with everyone you're looking for.</p>
-{% endblock %}
+{% block intro %}Every photo with everyone you're looking for.{% endblock %}
 
 {% block page_content %}
 <div class="results-toolbar">
@@ -19,7 +12,7 @@
     </p>
 
     <div class="results-actions">
-        <a href="{{ url_for('facerecog_process') }}" class="btn btn-secondary">
+        <a href="{{ url_for('facerecog_process') }}" class="quiet">
             ← Back to Sort Photos
         </a>
 
@@ -27,7 +20,7 @@
         <form action="{{ url_for('clear_results') }}"
               method="POST"
               onsubmit="return confirm('Are you sure you want to clear all your matched results?');">
-            <button type="submit" class="btn btn-secondary results-clear">
+            <button type="submit" class="results-clear">
                 Clear Results
             </button>
         </form>
@@ -43,8 +36,8 @@
 
     <ul class="gallery-grid" aria-label="Matched photos">
         {% for image in images %}
-        <li class="result-card">
-            <div class="result-thumb">
+        <li class="result-card tape">
+            <div class="stamp">
                 <img
                     src="{{ url_for('view_result_image', filename=image) }}"
                     alt="Matched photo: {{ image }}"
@@ -53,18 +46,18 @@
                     data-preview-url="{{ url_for('view_result_image', filename=image) }}"
                     data-preview-alt="Matched photo: {{ image }}"
                 >
-                <span class="result-cap" title="{{ image }}">{{ image }}</span>
+                <span class="cap">{{ image }}</span>
             </div>
 
             <div class="card-actions">
                 <button type="button"
-                        class="btn btn-primary preview-btn"
+                        class="preview-btn"
                         data-preview-url="{{ url_for('view_result_image', filename=image) }}"
                         data-preview-alt="Matched photo: {{ image }}">
                     Preview
                 </button>
 
-                <a class="btn btn-secondary download-btn"
+                <a class="download-btn"
                    href="{{ url_for('download_result_image', filename=image) }}">
                     Download
                 </a>
@@ -76,11 +69,9 @@
     <section class="empty-state">
         <h2>No matched photos yet!</h2>
         <p>Upload group photos to find your favourite people.</p>
-        <div class="btn-row">
-            <a href="{{ url_for('facerecog_process') }}" class="btn btn-primary">
-                Sort photos
-            </a>
-        </div>
+        <a href="{{ url_for('facerecog_process') }}" class="next">
+            Sort photos
+        </a>
     </section>
 {% endif %}
 

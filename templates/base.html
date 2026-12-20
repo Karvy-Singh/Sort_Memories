@@ -1,136 +1,134 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="plaid">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Sort Memories{% endblock %} · Sort Memories</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Crect x='2.5' y='2.5' width='11' height='11' rx='1.5' stroke='%239b341f' stroke-width='1.8'/%3E%3Crect x='6.5' y='6.5' width='11' height='11' rx='1.5' fill='%23faf9f6' stroke='%239b341f' stroke-width='1.8'/%3E%3C/svg%3E">
     <script>
+        /* Apply the saved style before the page paints (no flash). */
         (function () {
+            var style = 'plaid', chosen = false;
             try {
-                var saved = localStorage.getItem('sm-theme');
-                var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-                var theme = (saved === 'light' || saved === 'dark') ? saved : (prefersDark ? 'dark' : 'light');
-                document.documentElement.setAttribute('data-theme', theme);
+                var t = localStorage.getItem('sm-style');
+                if (t === 'plaid' || t === 'blue' || t === 'candy') { style = t; chosen = true; }
             } catch (e) {}
+            var root = document.documentElement;
+            root.setAttribute('data-theme', style);
+            if (!chosen) root.setAttribute('data-first', '1');
         })();
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,400..700,100,1&family=Nunito:wght@400;600;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-    <a class="skip-link" href="#mainContent">Skip to content</a>
+<a class="skip-link" href="#mainContent">Skip to content</a>
 
-    <header class="site-header">
-        <div class="site-header__inner">
-            <a class="brand" href="{{ url_for('index') }}">
-                <svg class="brand__mark" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                    <rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/>
-                    <rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="var(--paper)"/>
-                </svg>
-                <span>Sort Memories</span>
-            </a>
+<header>
+    <div class="wrap">
+        <a class="brand" href="{{ url_for('index') }}"><span class="mark" aria-hidden="true"><i></i><i></i></span>Sort Memories</a>
+        <nav aria-label="Steps">
+            <a href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}aria-current="page"{% endif %}>Home</a>
+            <a href="{{ url_for('upload_file') }}" {% if request.endpoint == 'upload_file' %}aria-current="page"{% endif %}>Add people</a>
+            <a href="{{ url_for('facerecog_process') }}" {% if request.endpoint in ['facerecog_process', 'results'] %}aria-current="page"{% endif %}>Sort photos</a>
+        </nav>
+        <button type="button" class="style-btn" id="styleBtn" aria-haspopup="dialog">Style</button>
+    </div>
+</header>
 
-            <div class="header-controls">
-                <nav class="site-nav" aria-label="Workflow steps">
-                    <a href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}aria-current="page"{% endif %}>Overview</a>
-                    <a href="{{ url_for('upload_file') }}" {% if request.endpoint == 'upload_file' %}aria-current="page"{% endif %}>
-                        <span class="nav-num">01</span> Add people
-                    </a>
-                    <a href="{{ url_for('facerecog_process') }}" {% if request.endpoint in ['facerecog_process', 'results'] %}aria-current="page"{% endif %}>
-                        <span class="nav-num">02</span> Sort photos
-                    </a>
-                </nav>
-
-                <button type="button" class="theme-toggle" id="themeToggle" aria-label="Toggle color theme" aria-pressed="false">Dark</button>
-            </div>
-        </div>
-    </header>
-
-    <main class="page" id="mainContent" tabindex="-1">
-        <div class="page-head">
-            {% block kicker %}{% endblock %}
-            <h1>{% block heading %}Sort Memories{% endblock %}</h1>
-            {% block intro %}{% endblock %}
-        </div>
-
-        {% with messages = get_flashed_messages() %}
-            {% if messages %}
-                <div class="notice flash" role="status">
-                    {% for message in messages %}
-                        <p>{{ message }}</p>
-                    {% endfor %}
-                </div>
-            {% endif %}
-        {% endwith %}
-
+<main id="mainContent" tabindex="-1">
+    <div class="wrap">
+        {% block kicker %}{% endblock %}
+        <h1>{% block heading %}Upload photos{% endblock %}</h1>
+        <p class="intro">{% block intro %}{% endblock %}</p>
+        {% for message in get_flashed_messages() %}
+            <p class="notice" role="status">{{ message }}</p>
+        {% endfor %}
         {% block notice %}{% endblock %}
 
         {% block page_content %}
-        {% set upload_locked %}{% block locked %}false{% endblock %}{% endset %}
-        {% if upload_locked|trim != 'true' %}
-        <div id="uploadWorkspace" data-fetch-url="{% block fetch_url %}/upload{% endblock %}" data-submit-mode="{% block submit_mode %}fetch{% endblock %}">
-            <label class="dropzone" id="dropZone">
+        <div id="uploadWorkspace" data-fetch-url="{% block fetch_url %}/upload{% endblock %}" data-locked="{% block locked %}false{% endblock %}" data-submit-mode="{% block submit_mode %}fetch{% endblock %}">
+            <label class="drop" id="dropZone">
                 <input type="file" id="fileInput" class="sr-only" accept=".jpg,.jpeg,.png,image/jpeg,image/png" multiple>
-                <svg class="dropzone__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="3" y="4" width="18" height="16" rx="2"/>
-                    <circle cx="9" cy="10" r="1.6"/>
-                    <path d="M21 16l-5-5-8 8"/>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/>
                 </svg>
-                <span class="dropzone__title">{% block drop_zone_text %}Drop photos here, or choose files{% endblock %}</span>
-                <span class="dropzone__meta">JPG or PNG · up to 100 files · max 10 MB per image</span>
+                <span>{% block drop_zone_text %}Drop photos here, or choose files{% endblock %}</span>
+                <small>JPG or PNG · max 10 MB per image</small>
             </label>
 
-            <div class="notice notice-warn selection-warning" id="selectionWarning" role="status" hidden></div>
+            <div class="notice selection-warning" id="selectionWarning" role="status" hidden></div>
 
-            <div class="selection-bar" id="selectionBar" hidden>
-                <p class="selection-count" id="count"></p>
-                <button type="button" class="btn btn-secondary" id="clearBtn" hidden>Clear all</button>
-            </div>
+            <ul class="files" id="fileList"></ul>
+            <p class="count" id="count" hidden></p>
 
-            <ul class="file-grid" id="fileList"></ul>
-
-            <div class="btn-row">
+            <div class="actions">
                 {% block submit_button %}
-                <button type="button" class="btn btn-primary" id="submitBtn" disabled>{% block submit_label %}Upload{% endblock %}</button>
+                <button type="button" class="primary" id="submitBtn" disabled>{% block submit_label %}Upload{% endblock %}</button>
                 {% endblock %}
+                <button type="button" class="quiet" id="clearBtn" hidden>Clear all</button>
             </div>
 
-            <div class="status-box" id="status" role="status" aria-live="polite" tabindex="-1"></div>
+            <div id="status" role="status" aria-live="polite" tabindex="-1"></div>
         </div>
-        {% endif %}
         {% endblock %}
-
         {% block extra_content %}{% endblock %}
-    </main>
+    </div>
+</main>
 
-    {% block scripts %}
-    <script src="{{ url_for('static', filename='upload.js') }}"></script>
-    {% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='upload.js') }}"></script>
+{% endblock %}
 
-    <script>
-        (function () {
-            var root = document.documentElement;
-            var btn = document.getElementById('themeToggle');
-            if (!btn) return;
+<dialog class="picker" id="picker" aria-labelledby="pickerTitle">
+    <h2 id="pickerTitle">Pick your style</h2>
+    <p>Choose a look for your scrapbook. You can change it any time with the Style button.</p>
+    <div class="picker-grid" role="group" aria-label="Styles">
+        <button type="button" class="theme-card" data-theme-pick="plaid" aria-pressed="false"><span class="pv pv-plaid"></span>Pink plaid</button>
+        <button type="button" class="theme-card" data-theme-pick="blue" aria-pressed="false"><span class="pv pv-blue"></span>Blue stripes</button>
+        <button type="button" class="theme-card" data-theme-pick="candy" aria-pressed="false"><span class="pv pv-candy"></span>Candy stripes</button>
+    </div>
+    <div class="picker-foot"><button type="button" class="quiet" id="pickerClose">Keep this one</button></div>
+</dialog>
 
-            function sync(theme) {
-                var isDark = theme === 'dark';
-                btn.setAttribute('aria-pressed', String(isDark));
-                btn.textContent = isDark ? 'Light' : 'Dark';
-            }
+<script>
+    /* Style picker. Outside the "scripts" block so it works on every page. */
+    (function () {
+        const root = document.documentElement;
+        const dlg = document.getElementById('picker');
+        const cards = document.querySelectorAll('[data-theme-pick]');
 
-            sync(root.getAttribute('data-theme'));
+        function store(style) { try { localStorage.setItem('sm-style', style); } catch (e) {} }
+        function apply(style) {
+            root.setAttribute('data-theme', style);
+            cards.forEach(c => c.setAttribute('aria-pressed', String(c.dataset.themePick === style)));
+        }
+        function openPicker() {
+            if (typeof dlg.showModal === 'function' && !dlg.open) dlg.showModal();
+        }
 
-            btn.addEventListener('click', function () {
-                var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-                root.setAttribute('data-theme', next);
-                try { localStorage.setItem('sm-theme', next); } catch (e) {}
-                sync(next);
-            });
-        })();
-    </script>
+        cards.forEach(c => c.addEventListener('click', () => {
+            apply(c.dataset.themePick);
+            store(c.dataset.themePick);
+            root.removeAttribute('data-first');
+            dlg.close();
+        }));
+        document.getElementById('pickerClose').addEventListener('click', () => {
+            store(root.getAttribute('data-theme'));
+            root.removeAttribute('data-first');
+            dlg.close();
+        });
+        // Esc / click-away on a first visit keeps the default and stops asking
+        dlg.addEventListener('close', () => {
+            if (root.hasAttribute('data-first')) { store(root.getAttribute('data-theme')); root.removeAttribute('data-first'); }
+        });
+        document.getElementById('styleBtn').addEventListener('click', openPicker);
+
+        apply(root.getAttribute('data-theme'));
+        if (root.hasAttribute('data-first')) openPicker();
+    })();
+</script>
+
 </body>
 </html>
