@@ -23,7 +23,15 @@ The sorted images will be available in the "saved_data" directory in your curren
 ### 2. Upload Group Pictures
 
 - Navigate to `local_host/recog`.
-- Upload group images for face recognition and sorting.
+- Select the people to look for. Choose **All** to require everyone selected or **Any** to require at least one. By default, all enrolled people are required.
+- Upload group photos. Each result shows why it was kept or skipped. Repeat detections and multiple references count once per person.
+
+Set these environment variables before starting the app to adjust matching.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `MATCH_DISTANCE` | `0.5` | Maximum face distance (exclusive). Lower values are stricter. |
+| `FACE_MIN_MARGIN` | `0` | Minimum distance gap between the two closest people. A larger gap requirement rejects more uncertain matches. Exact ties are always rejected. |
 
 ### 3. View Results
 

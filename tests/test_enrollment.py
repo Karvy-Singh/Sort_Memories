@@ -35,6 +35,7 @@ class EnrollmentTests(unittest.TestCase):
         directory = self.enterContext(TemporaryDirectory())
         self.enterContext(chdir(directory))
         faces = Mock()
+        self.faces = faces
         faces.load_image_file.side_effect = lambda file: np.array(Image.open(file)).flatten()
         faces.face_locations.side_effect = lambda image: list(image[image != 0])
         faces.face_encodings.side_effect = lambda image, locs: [np.full(128, i, dtype=float) for i in locs]
@@ -63,7 +64,8 @@ class EnrollmentTests(unittest.TestCase):
         self.submit("rename", person_id=2, name="Aman")
         self.assertEqual(load_enrollment().encoding_ids.tolist(), [1, 1, 2, 1])
         page = self.client.get("/recog").get_data(as_text=True)
-        self.assertIn("Rahul, Aman", page)
+        self.assertIn('value="1" checked> Rahul', page)
+        self.assertIn('value="2" checked> Aman', page)
 
     def test_previews_follow_person_ids_after_reload(self):
         self.submit("create", [b"a"], name="Sam")
@@ -223,3 +225,55 @@ class EnrollmentTests(unittest.TestCase):
         with patch("numpy.savez", side_effect=OSError):
             self.assertIn("Could not save", self.submit("add", [b"b"], 1))
         self.assertEqual(load_enrollment().encoding_ids.tolist(), [1])
+
+    def recognize(self, image, filename="photo.png", **options):
+        return self.client.post("/recog", data={"files[]": (photo(image), filename), **options})
+
+    def test_all_and_any_with_partial_and_duplicate_matches(self):
+        self.submit("create", [b"a", b"b"], name="Aman")
+        self.submit("create", [b"c"], name="Rahul")
+        self.submit("create", [b"d"], name="Riya")
+        files = [(photo(faces), name) for faces, name in (
+            (b"aabd", "partial.png"), (b"bcx", "both.png"), (b"x", "unknown.png"), (b"", "blank.png")
+        )]
+        response = self.client.post("/recog", data={"files[]": files, "people": ["1", "2"], "rule": "all"})
+        partial, both, unknown, blank = response.json["results"]
+        self.assertEqual(response.json["saved"], 1)
+        self.assertEqual(response.json["selected"], [1, 2])
+        self.assertEqual(partial["matched"], [1])
+        self.assertEqual(partial["missing"], [2])
+        self.assertEqual(partial["reason"], "Missing Rahul")
+        self.assertEqual(both["matched"], [1, 2])
+        self.assertEqual(unknown["reason"], "No known faces matched")
+        self.assertEqual(blank["reason"], "No faces detected")
+        self.assertEqual(list(Path("saved_data").iterdir()), [Path("saved_data/both.png")])
+        self.assertEqual(Path("saved_data/both.png").read_bytes(), photo(b"bcx").getvalue())
+        result = self.recognize(b"bb", rule="any", people=["1", "2"]).json["results"][0]
+        self.assertEqual(result["status"], "saved")
+        self.assertEqual(result["matched"], [1])
+        unknown = self.recognize(b"x", "unknown-any.png", rule="any", people="1")
+        self.assertFalse(unknown.json["results"][0]["passed"])
+
+    def test_thresholds_compare_distinct_people_before_selection(self):
+        self.submit("create", [b"a", b"b"], name="Aman")
+        self.submit("create", [b"c"], name="Rahul")
+        self.faces.face_distance.side_effect = None
+
+        def check(filename, distances):
+            self.faces.face_distance.return_value = distances
+            return self.recognize(b"a", filename, rule="any", people="1").json["results"][0]
+
+        self.assertFalse(check("limit.png", [0.51, 0.5, 0.8])["passed"])
+        self.assertFalse(check("other.png", [0.2, 0.3, 0.1])["passed"])
+        self.assertFalse(check("tie.png", [0.1, 0.3, 0.1])["passed"])
+        self.client.application.config.update(MATCH_DISTANCE=0.6, FACE_MIN_MARGIN=0.1)
+        self.assertEqual(check("close.png", [0.2, 0.21, 0.25])["reason"], "Ambiguous match")
+        self.assertTrue(check("clear.png", [0.51, 0.5, 0.8])["passed"])
+
+    def test_no_references_or_invalid_selection_does_not_store_images(self):
+        self.assertEqual(self.recognize(b"a").status_code, 409)
+        self.submit("create", [b"a"], name="Aman")
+        for options in ({"rule": "any"}, {"people": "x"}, {"people": ["1", "9"]},
+                        {"rule": "some", "people": "1"}):
+            self.assertEqual(self.recognize(b"a", **options).status_code, 400)
+        self.assertFalse(list(Path("saved_data").iterdir()))
