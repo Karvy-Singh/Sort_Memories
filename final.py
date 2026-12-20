@@ -6,48 +6,34 @@ from collections import defaultdict
 from io import BytesIO
 
 import face_recognition
-from flask import (
-    Flask, abort, flash, jsonify, redirect, render_template, request,
-    send_from_directory, url_for
-)
+from flask import (Flask, abort, current_app, flash, has_app_context, jsonify,
+                   redirect, render_template, request, send_from_directory,
+                   url_for)
 from flask_cors import CORS
 from PIL import Image, ImageOps, UnidentifiedImageError
 from werkzeug.utils import secure_filename
 
+from config import EXPECTED_FORMAT, load_config
 from enrollment import enrollment_lock, load_enrollment
 
-facerecog = Flask(__name__)
-facerecog.secret_key = os.urandom(32)
-# The enrollment page contains private reference photos.
-CORS(facerecog, resources=[r"/", r"/recog", r"/saved/.*"])
 
-BASE_DIR = os.getcwd()
-SAVED_DATA_FOLDER = os.path.join(BASE_DIR, 'saved_data')
-KNOWN_ENCODINGS_PATH = os.path.join(BASE_DIR, 'known_encodings.npy')
-KNOWN_LABELS_PATH = os.path.join(BASE_DIR, 'known_labels.npy')
-UPLOAD_FOLDER = os.path.join(BASE_DIR, 'uploads')
-UPLOAD_FOLDER_2 = os.path.join(BASE_DIR, 'uploads2')
+def get_setting(key):
+    """Read a runtime setting from the active Flask app config."""
+    if has_app_context():
+        return current_app.config[key]
+    return facerecog.config[key]
 
-ALLOWED_EXTENSIONS = {'jpg', 'jpeg', 'png'}
-EXPECTED_FORMAT = {'jpg': 'JPEG', 'jpeg': 'JPEG', 'png': 'PNG'}
-MAX_FILES_PER_REQUEST = 100
-MAX_UPLOAD_SIZE = int(os.environ.get('MAX_UPLOAD_SIZE', 10 * 1024 * 1024))  # per image
-facerecog.config['MAX_CONTENT_LENGTH'] = 200 * 1024 * 1024  # whole request
 
-facerecog.config["MATCH_DISTANCE"] = float(os.getenv("MATCH_DISTANCE", "0.5"))
-facerecog.config["FACE_MIN_MARGIN"] = float(os.getenv("FACE_MIN_MARGIN", "0"))
-if not 0 < facerecog.config["MATCH_DISTANCE"] < float("inf"):
-    raise ValueError("MATCH_DISTANCE must be finite and positive")
-if not 0 <= facerecog.config["FACE_MIN_MARGIN"] < float("inf"):
-    raise ValueError("FACE_MIN_MARGIN must be finite and non-negative")
-MAX_DASHBOARD_PHOTOS = 12  # how many kept photos the dashboard shows
-
-for folder in [UPLOAD_FOLDER, UPLOAD_FOLDER_2, SAVED_DATA_FOLDER]:
-    os.makedirs(folder, exist_ok=True)
+def create_temp_dir():
+    """Create a temporary directory under the configured UPLOAD_TEMP_DIR if set."""
+    temp_root = get_setting('UPLOAD_TEMP_DIR')
+    if temp_root:
+        os.makedirs(temp_root, exist_ok=True)
+    return tempfile.TemporaryDirectory(dir=temp_root)
 
 
 def allowed_file(filename):
-    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+    return '.' in filename and filename.rsplit('.', 1)[1].lower() in get_setting('ALLOWED_EXTENSIONS')
 
 
 def validate_image(file):
@@ -63,7 +49,7 @@ def validate_image(file):
         return False, 'Invalid filename.'
 
     extension = filename.rsplit('.', 1)[-1].lower() if '.' in filename else ''
-    if extension not in ALLOWED_EXTENSIONS:
+    if extension not in get_setting('ALLOWED_EXTENSIONS'):
         return False, 'Only JPG, JPEG and PNG files are allowed!'
 
     try:
@@ -73,7 +59,7 @@ def validate_image(file):
 
         if file_size == 0:
             return False, 'The uploaded file is empty.'
-        if file_size > MAX_UPLOAD_SIZE:
+        if file_size > get_setting('MAX_UPLOAD_SIZE'):
             return False, 'File exceeds the maximum allowed size.'
 
         image = Image.open(file.stream)
@@ -158,39 +144,45 @@ def get_files():
     files = request.files.getlist('files[]')
     if not files or all(f.filename == '' for f in files):
         return None, 'Choose at least one image.'
-    if len(files) > MAX_FILES_PER_REQUEST:
-        return None, f'Upload at most {MAX_FILES_PER_REQUEST} images at a time.'
+    max_files = get_setting('MAX_FILES_PER_REQUEST')
+    if len(files) > max_files:
+        return None, f'Upload at most {max_files} images at a time.'
     return files, None
 
 
 def current_enrollment():
     with enrollment_lock:
-        return load_enrollment(KNOWN_ENCODINGS_PATH, KNOWN_LABELS_PATH)
+        return load_enrollment(
+            get_setting('KNOWN_ENCODINGS_PATH'),
+            get_setting('KNOWN_LABELS_PATH'),
+            archive_path=get_setting('ENROLLMENT_ARCHIVE_PATH'),
+        )
 
 
 def saved_photos():
     """File names of sorted photos, newest first."""
-    if not os.path.isdir(SAVED_DATA_FOLDER):
+    saved_folder = get_setting('SAVED_DATA_FOLDER')
+    if not os.path.isdir(saved_folder):
         return []
     names = [
-        n for n in os.listdir(SAVED_DATA_FOLDER)
-        if os.path.isfile(os.path.join(SAVED_DATA_FOLDER, n)) and allowed_file(n)
+        n for n in os.listdir(saved_folder)
+        if os.path.isfile(os.path.join(saved_folder, n)) and allowed_file(n)
     ]
-    names.sort(key=lambda n: os.path.getmtime(os.path.join(SAVED_DATA_FOLDER, n)), reverse=True)
+    names.sort(key=lambda n: os.path.getmtime(os.path.join(saved_folder, n)), reverse=True)
     return names
 
 
 def get_result_images():
-    # Returns valid image filenames from the results directory.
-
-    allowed_extensions = {'.jpg', '.jpeg', '.png'}
+    """Return valid image filenames from the configured results directory."""
+    allowed_extensions = {f'.{ext}' for ext in get_setting('ALLOWED_EXTENSIONS')}
+    saved_folder = get_setting('SAVED_DATA_FOLDER')
     result_images = []
 
-    if not os.path.isdir(SAVED_DATA_FOLDER):
+    if not os.path.isdir(saved_folder):
         return result_images
 
-    for filename in os.listdir(SAVED_DATA_FOLDER):
-        file_path = os.path.join(SAVED_DATA_FOLDER, filename)
+    for filename in os.listdir(saved_folder):
+        file_path = os.path.join(saved_folder, filename)
 
         if not os.path.isfile(file_path) or os.path.islink(file_path):
             continue
@@ -209,23 +201,23 @@ def get_result_images():
 
     return sorted(result_images, key=str.lower)
 
-@facerecog.route('/results')
+
 def results():
     images = get_result_images()
     return render_template('results.html', images=images)
 
-def get_safe_result_path(filename):
-#Validate that a result image exists inside saved_data.
 
+def get_safe_result_path(filename):
+    """Validate that a result image exists inside the configured results directory."""
     if not filename or secure_filename(filename) != filename:
         return None
 
-    allowed_extensions = {'.jpg', '.jpeg', '.png'}
+    allowed_extensions = {f'.{ext}' for ext in get_setting('ALLOWED_EXTENSIONS')}
 
     if os.path.splitext(filename)[1].lower() not in allowed_extensions:
         return None
 
-    result_folder = os.path.realpath(SAVED_DATA_FOLDER)
+    result_folder = os.path.realpath(get_setting('SAVED_DATA_FOLDER'))
     file_path = os.path.realpath(
         os.path.join(result_folder, filename)
     )
@@ -240,35 +232,33 @@ def get_safe_result_path(filename):
     return file_path
 
 
-@facerecog.route('/results/image/<filename>')
 def view_result_image(filename):
     if get_safe_result_path(filename) is None:
         abort(404)
 
-    return send_from_directory(SAVED_DATA_FOLDER, filename)
+    return send_from_directory(get_setting('SAVED_DATA_FOLDER'), filename)
 
 
-@facerecog.route('/results/download/<filename>')
 def download_result_image(filename):
     if get_safe_result_path(filename) is None:
         abort(404)
 
-    return send_from_directory(SAVED_DATA_FOLDER, filename, as_attachment=True)
+    return send_from_directory(get_setting('SAVED_DATA_FOLDER'), filename, as_attachment=True)
 
-@facerecog.route('/results/clear', methods=['POST'])
+
 def clear_results():
-    #Remove matched images without deleting unrelated files.
-
-    if not os.path.isdir(SAVED_DATA_FOLDER):
+    """Remove matched images without deleting unrelated files."""
+    saved_folder = get_setting('SAVED_DATA_FOLDER')
+    if not os.path.isdir(saved_folder):
         return redirect(url_for('results'))
 
+    allowed_extensions = {f'.{ext}' for ext in get_setting('ALLOWED_EXTENSIONS')}
     try:
-        with os.scandir(SAVED_DATA_FOLDER) as entries:
+        with os.scandir(saved_folder) as entries:
             for entry in entries:
                 if (
                     entry.is_file(follow_symlinks=False)
-                    and os.path.splitext(entry.name)[1].lower()
-                    in {'.jpg', '.jpeg', '.png'}
+                    and os.path.splitext(entry.name)[1].lower() in allowed_extensions
                 ):
                     os.unlink(entry.path)
 
@@ -277,7 +267,7 @@ def clear_results():
 
     return redirect(url_for('results'))
 
-@facerecog.route('/')
+
 def index():
     try:
         registered_people = len(current_enrollment().names)
@@ -289,17 +279,16 @@ def index():
         'home.html',
         registered_people=registered_people,
         sorted_photos=len(photos),
-        photos=photos[:MAX_DASHBOARD_PHOTOS],
+        photos=photos[:get_setting('MAX_DASHBOARD_PHOTOS')],
         has_people=registered_people > 0
     )
 
 
-@facerecog.route('/saved/<filename>')
 def saved_file(filename):
     """Serve a kept photo so the dashboard can show it."""
     if not allowed_file(filename):
         abort(404)
-    return send_from_directory(SAVED_DATA_FOLDER, filename)
+    return send_from_directory(get_setting('SAVED_DATA_FOLDER'), filename)
 
 
 def reference_preview(photo):
@@ -378,7 +367,6 @@ def update_enrollment(data, person_id, action, files):
     return " ".join([message, *errors])
 
 
-@facerecog.route('/upload', methods=['GET', 'POST'])
 def upload_file():
     person_id = request.args.get("person_id", type=int)
     action = request.form.get("action")
@@ -389,12 +377,17 @@ def upload_file():
             flash(error)
             return redirect(url_for("upload_file", person_id=person_id))
 
+    archive_path = get_setting('ENROLLMENT_ARCHIVE_PATH')
     try:
         with enrollment_lock:
-            data = load_enrollment(KNOWN_ENCODINGS_PATH, KNOWN_LABELS_PATH)
+            data = load_enrollment(
+                get_setting('KNOWN_ENCODINGS_PATH'),
+                get_setting('KNOWN_LABELS_PATH'),
+                archive_path=archive_path,
+            )
             if request.method == 'POST':
                 message = update_enrollment(data, person_id, action, files)
-                data.save()
+                data.save(archive_path)
                 flash(message)
                 if action == "remove_photo":
                     return redirect(url_for("upload_file", person_id=person_id))
@@ -421,8 +414,8 @@ def upload_file():
     ), {"Cache-Control": "no-store"}
 
 def match_faces(data, faces, selected, rule):
-    tolerance = facerecog.config["MATCH_DISTANCE"]
-    margin = facerecog.config["FACE_MIN_MARGIN"]
+    tolerance = get_setting("MATCH_DISTANCE")
+    margin = get_setting("FACE_MIN_MARGIN")
     found = set()
     ambiguous = False
     for face in faces:
@@ -432,6 +425,8 @@ def match_faces(data, faces, selected, rule):
         for person, distance in zip(data.encoding_ids, distances, strict=True):
             if person not in best or distance < best[person]:
                 best[person] = distance
+        if not best:
+            continue
         ranked = sorted(best, key=best.get)
         closest = ranked[0]
         if best[closest] >= tolerance:
@@ -458,7 +453,6 @@ def match_faces(data, faces, selected, rule):
     return dict(passed=passed, matched=sorted(matched), missing=sorted(missing), reason=reason)
 
 
-@facerecog.route('/recog', methods=['GET', 'POST'])
 def facerecog_process():
     """Step 2: apply the selected matching rule to each group photo."""
     try:
@@ -483,18 +477,23 @@ def facerecog_process():
         ), 409
 
     files = request.files.getlist('files[]')
-
-    if len(files) > MAX_FILES_PER_REQUEST:
+    max_files = get_setting('MAX_FILES_PER_REQUEST')
+    if len(files) > max_files:
         return jsonify(
-            error=f'Upload at most {MAX_FILES_PER_REQUEST} images at a time.'
+            error=f'Upload at most {max_files} images at a time.'
         ), 400
 
+    upload_folder_2 = get_setting('UPLOAD_FOLDER_2')
+    os.makedirs(upload_folder_2, exist_ok=True)
     validated_files, error, status = validate_upload_batch(
-        files, UPLOAD_FOLDER_2
+        files, upload_folder_2
     )
 
     if error:
         return jsonify(error=error), status
+
+    saved_folder = get_setting('SAVED_DATA_FOLDER')
+    os.makedirs(saved_folder, exist_ok=True)
 
     rule = request.form.get("rule", "all")
     if rule not in ("all", "any"):
@@ -514,7 +513,7 @@ def facerecog_process():
     kept = 0
 
     for f, filename in validated_files:
-        path = save_upload(f, UPLOAD_FOLDER_2, filename)
+        path = save_upload(f, upload_folder_2, filename)
 
         if path is None:
             return jsonify(
@@ -528,12 +527,12 @@ def facerecog_process():
             faces = face_recognition.face_encodings(image, locations) if locations else []
             result = match_faces(data, faces, selected, rule)
             if result["passed"]:
-                existing = os.path.join(SAVED_DATA_FOLDER, filename)
+                existing = os.path.join(saved_folder, filename)
                 if os.path.isfile(existing) and os.path.getsize(existing) == os.path.getsize(path):
                     # Same photo sorted again: don't pile up copies.
                     result["reason"] += " (already in your kept photos)"
                 else:
-                    shutil.copy(path, unique_path(SAVED_DATA_FOLDER, filename))
+                    shutil.copy(path, unique_path(saved_folder, filename))
                 kept += 1
             status = "saved" if result["passed"] else "no_match"
             results.append({"name": filename, "status": status, **result})
@@ -557,12 +556,47 @@ def facerecog_process():
         rule=rule,
         selected=sorted(selected),
         results=results,
-        folder='saved_data'
+        folder=os.path.basename(os.path.normpath(saved_folder))
     )
 
-@facerecog.errorhandler(413)
 def too_large(_):
     return jsonify(error='Upload too large. Send fewer or smaller images.'), 413
 
+def register_routes(app):
+    """Attach application URL rules and error handlers."""
+    app.add_url_rule('/', endpoint='index', view_func=index)
+    app.add_url_rule('/saved/<filename>', endpoint='saved_file', view_func=saved_file)
+    app.add_url_rule('/upload', endpoint='upload_file', view_func=upload_file, methods=['GET', 'POST'])
+    app.add_url_rule('/recog', endpoint='facerecog_process', view_func=facerecog_process, methods=['GET', 'POST'])
+    app.add_url_rule('/results', endpoint='results', view_func=results)
+    app.add_url_rule('/results/image/<filename>', endpoint='view_result_image', view_func=view_result_image)
+    app.add_url_rule('/results/download/<filename>', endpoint='download_result_image', view_func=download_result_image)
+    app.add_url_rule('/results/clear', endpoint='clear_results', view_func=clear_results, methods=['POST'])
+    app.register_error_handler(413, too_large)
+
+
+def create_app(config_override=None):
+    """Create and configure a Flask application instance."""
+    app = Flask(__name__)
+    app.config.from_mapping(load_config(config_override))
+    # The enrollment page contains private reference photos.
+    CORS(app, resources=[r"/", r"/recog", r"/saved/.*"])
+
+    for key in ('UPLOAD_FOLDER', 'UPLOAD_FOLDER_2', 'SAVED_DATA_FOLDER'):
+        os.makedirs(app.config[key], exist_ok=True)
+    if app.config['UPLOAD_TEMP_DIR']:
+        os.makedirs(app.config['UPLOAD_TEMP_DIR'], exist_ok=True)
+
+    register_routes(app)
+    return app
+
+
+facerecog = create_app()
+
+
 if __name__ == '__main__':
-    facerecog.run(debug=True)
+    facerecog.run(
+        host=facerecog.config['HOST'],
+        port=facerecog.config['PORT'],
+        debug=facerecog.config['DEBUG'],
+    )

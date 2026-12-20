@@ -66,4 +66,43 @@ python final.py
 ```
 visit ```http://localhost:5000``` or any other port as displayed on terminal to run the application and follow the above mentioned steps.
 
+To run with Flask debug mode enabled locally:
+```bash
+APP_ENV=development python final.py
+```
+
+## Configuration
+
+Runtime settings are loaded in `config.py` from environment variables with safe defaults that preserve local behavior while keeping `DEBUG` disabled by default outside local development. See `.env.example` for a ready-to-copy template.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `APP_ENV` (or `FLASK_ENV`) | `production` | Environment profile (`production`, `development`, or `testing`). |
+| `FLASK_DEBUG` (or `DEBUG`) | `false` (`true` in `development`) | Enables Flask debug mode locally; always disabled when `APP_ENV=production`. |
+| `SECRET_KEY` | Random 32 bytes | Flask session signing key for flash messages across requests/workers. |
+| `HOST` (or `FLASK_RUN_HOST`) | `127.0.0.1` | Host interface to bind when running `python final.py`. |
+| `PORT` (or `FLASK_RUN_PORT`) | `5000` | Port to listen on when running `python final.py`. |
+| `BASE_DIR` (or `SORT_MEMORIES_BASE_DIR`) | Current working directory | Base path used to resolve relative paths and default storage locations. |
+| `UPLOAD_FOLDER` | `<BASE_DIR>/uploads` | Reference upload directory path. |
+| `UPLOAD_FOLDER_2` | `<BASE_DIR>/uploads2` | Staging directory for group photo uploads during recognition. |
+| `SAVED_DATA_FOLDER` | `<BASE_DIR>/saved_data` | Directory where matched group photos are saved and served from. |
+| `UPLOAD_TEMP_DIR` (or `TEMP_DIR`) | System temp directory | Parent directory for per-request temporary upload staging folders. |
+| `ENROLLMENT_ARCHIVE_PATH` | `<BASE_DIR>/enrollment.npz` | Path to the named-people enrollment archive. |
+| `KNOWN_ENCODINGS_PATH` | `<BASE_DIR>/known_encodings.npy` | Legacy reference face encodings path (used for import if no archive exists). |
+| `KNOWN_LABELS_PATH` | `<BASE_DIR>/known_labels.npy` | Path to stored reference face labels. |
+| `MATCH_DISTANCE` (or `FACE_MATCH_TOLERANCE`) | `0.5` | Face distance threshold for matches (must be `> 0`; lower is stricter). |
+| `MAX_DASHBOARD_PHOTOS` | `12` | Maximum number of kept photos shown on the home dashboard. |
+| `ALLOWED_EXTENSIONS` | `jpg,jpeg,png` | Comma-separated allowed image extensions (subset of `jpg,jpeg,png`). |
+| `MAX_FILES_PER_REQUEST` | `100` | Maximum number of files accepted in a single upload request. |
+| `MAX_UPLOAD_SIZE` | `10485760` (10 MiB) | Maximum allowed size in bytes for each uploaded image. |
+| `MAX_CONTENT_LENGTH` | `209715200` (200 MiB) | Maximum total HTTP request payload size in bytes. |
+
+### Production-like startup
+
+Use a WSGI server such as Gunicorn with `APP_ENV=production` so debug mode stays disabled:
+```bash
+APP_ENV=production gunicorn -b 0.0.0.0:5000 final:facerecog
+```
+
+
 

@@ -20,20 +20,20 @@ def make_image(image_format="JPEG"):
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(final, "KNOWN_ENCODINGS_PATH", tmp_path / "known_encodings.npy")
-    monkeypatch.setattr(final, "KNOWN_LABELS_PATH", tmp_path / "known_labels.npy")
-    final.facerecog.config.update(
-        TESTING=True,
-        MAX_CONTENT_LENGTH=10 * 1024 * 1024
-    )
+    monkeypatch.setitem(final.facerecog.config, "KNOWN_ENCODINGS_PATH", str(tmp_path / "known_encodings.npy"))
+    monkeypatch.setitem(final.facerecog.config, "KNOWN_LABELS_PATH", str(tmp_path / "known_labels.npy"))
+    monkeypatch.setitem(final.facerecog.config, "ENROLLMENT_ARCHIVE_PATH", str(tmp_path / "enrollment.npz"))
+    monkeypatch.setitem(final.facerecog.config, "SAVED_DATA_FOLDER", str(tmp_path / "saved_data"))
+    monkeypatch.setitem(final.facerecog.config, "TESTING", True)
+    monkeypatch.setitem(final.facerecog.config, "MAX_CONTENT_LENGTH", 10 * 1024 * 1024)
     with final.facerecog.test_client() as client:
         yield client
 
 
 @pytest.fixture
 def enrolled_client(client):
-    np.save(final.KNOWN_ENCODINGS_PATH, np.zeros((1, 128)))
-    np.save(final.KNOWN_LABELS_PATH, [1])
+    np.save(final.facerecog.config["KNOWN_ENCODINGS_PATH"], np.zeros((1, 128)))
+    np.save(final.facerecog.config["KNOWN_LABELS_PATH"], [1])
     return client
 
 
@@ -121,7 +121,7 @@ def test_reject_mismatched_extension():
 
 
 def test_reject_oversized_file(monkeypatch):
-    monkeypatch.setattr(final, "MAX_UPLOAD_SIZE", 10)
+    monkeypatch.setitem(final.facerecog.config, "MAX_UPLOAD_SIZE", 10)
 
     uploaded_file = FileStorage(
         stream=make_image("JPEG"),
