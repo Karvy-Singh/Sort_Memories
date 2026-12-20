@@ -6,7 +6,6 @@ from collections import defaultdict
 from io import BytesIO
 
 import face_recognition
-import numpy as np
 from flask import (Flask, abort, current_app, flash, has_app_context, jsonify,
                    redirect, render_template, request, send_from_directory,
                    url_for)
@@ -414,8 +413,48 @@ def upload_file():
         references=references, selected=person_id,
     ), {"Cache-Control": "no-store"}
 
+def match_faces(data, faces, selected, rule):
+    tolerance = get_setting("MATCH_DISTANCE")
+    margin = get_setting("FACE_MIN_MARGIN")
+    found = set()
+    ambiguous = False
+    for face in faces:
+        distances = face_recognition.face_distance(data.encodings, face)
+        # Rank all people first so an unselected face cannot switch identities.
+        best = {}
+        for person, distance in zip(data.encoding_ids, distances, strict=True):
+            if person not in best or distance < best[person]:
+                best[person] = distance
+        if not best:
+            continue
+        ranked = sorted(best, key=best.get)
+        closest = ranked[0]
+        if best[closest] >= tolerance:
+            continue
+        if len(ranked) > 1:
+            gap = best[ranked[1]] - best[closest]
+            if gap == 0 or gap < margin:
+                ambiguous = True
+                continue
+        found.add(int(closest))
+
+    matched = selected & found
+    missing = selected - found
+    passed = bool(matched) and (rule == "any" or not missing)
+    if len(faces) == 0:
+        reason = "No faces detected"
+    elif not found:
+        reason = "Ambiguous match" if ambiguous else "No known faces matched"
+    elif passed:
+        reason = "All selected people matched" if not missing else "At least one selected person matched"
+    else:
+        names = data.display_names()
+        reason = "Missing " + ", ".join(names[i] for i in sorted(missing))
+    return dict(passed=passed, matched=sorted(matched), missing=sorted(missing), reason=reason)
+
+
 def facerecog_process():
-    """Step 2: keep group photos that contain every known person."""
+    """Step 2: apply the selected matching rule to each group photo."""
     try:
         data = current_enrollment()
     except ValueError as error:
@@ -453,10 +492,22 @@ def facerecog_process():
     if error:
         return jsonify(error=error), status
 
-    known_labels = set(data.names)
-    match_distance = get_setting('MATCH_DISTANCE')
     saved_folder = get_setting('SAVED_DATA_FOLDER')
     os.makedirs(saved_folder, exist_ok=True)
+
+    rule = request.form.get("rule", "all")
+    if rule not in ("all", "any"):
+        return jsonify(error="Choose all or any selected people."), 400
+
+    # Older clients only sent files and expected all enrolled people.
+    selected = set(data.names)
+    if "rule" in request.form or "people" in request.form:
+        try:
+            selected = {int(value) for value in request.form.getlist("people")}
+        except ValueError:
+            return jsonify(error="Invalid person ID."), 400
+        if not selected or not selected.issubset(data.names):
+            return jsonify(error="Select at least one person from the current list."), 400
 
     results = []
     kept = 0
@@ -473,52 +524,18 @@ def facerecog_process():
             image = face_recognition.load_image_file(path)
             locations = face_recognition.face_locations(image)
 
-            if not locations:
-                results.append({
-                    'name': filename,
-                    'status': 'no_match',
-                    'reason': 'No faces found'
-                })
-                continue
-
-            matched = set()
-
-            for enc in face_recognition.face_encodings(image, locations):
-                distances = face_recognition.face_distance(
-                    data.encodings, enc
-                )
-                best = int(np.argmin(distances))
-
-                if distances[best] < match_distance:
-                    matched.add(int(data.encoding_ids[best]))
-
-            if matched == known_labels:
+            faces = face_recognition.face_encodings(image, locations) if locations else []
+            result = match_faces(data, faces, selected, rule)
+            if result["passed"]:
                 existing = os.path.join(saved_folder, filename)
-
-                if (
-                    os.path.isfile(existing)
-                    and os.path.getsize(existing) == os.path.getsize(path)
-                ):
-                    note = 'Already in your kept photos'
+                if os.path.isfile(existing) and os.path.getsize(existing) == os.path.getsize(path):
+                    # Same photo sorted again: don't pile up copies.
+                    result["reason"] += " (already in your kept photos)"
                 else:
-                    shutil.copy(
-                        path,
-                        unique_path(saved_folder, filename)
-                    )
-                    note = None
-
+                    shutil.copy(path, unique_path(saved_folder, filename))
                 kept += 1
-                results.append({
-                    'name': filename,
-                    'status': 'saved',
-                    'reason': note
-                })
-            else:
-                results.append({
-                    'name': filename,
-                    'status': 'no_match',
-                    'reason': f'Found {len(matched)} of {len(known_labels)} people'
-                })
+            status = "saved" if result["passed"] else "no_match"
+            results.append({"name": filename, "status": status, **result})
 
         except Exception as e:
             print(f'Error processing {filename}: {e}')
@@ -536,6 +553,8 @@ def facerecog_process():
     return jsonify(
         saved=kept,
         total=len(validated_files),
+        rule=rule,
+        selected=sorted(selected),
         results=results,
         folder=os.path.basename(os.path.normpath(saved_folder))
     )

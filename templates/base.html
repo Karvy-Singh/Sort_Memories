@@ -222,6 +222,10 @@
         }
         .count { font-family: var(--hand); font-size: 1.3rem; color: var(--muted); margin: 1.5rem 0 0; }
 
+        #matchOptions fieldset { border: 0; margin: 0 0 0.75rem; padding: 0; min-width: 0; }
+        #matchOptions legend { font-weight: 600; margin-bottom: 0.5rem; }
+        #matchOptions label { display: inline-block; margin: 0.25rem 1rem 0.25rem 0; cursor: pointer; }
+        #matchOptions input { accent-color: var(--green); }
         .name-field {
             font: inherit; color: var(--ink); background: var(--paper); border: 2px solid var(--line);
             padding: 0.65rem 1rem; border-radius: 12px; width: 100%; margin: 0.4rem 0 1rem;
@@ -487,7 +491,12 @@
 
     submitBtn.addEventListener('click', async () => {
         if (!selected.length) return;
-        const formData = new FormData();
+        const options = document.getElementById('matchOptions');
+        const formData = options ? new FormData(options) : new FormData();
+        if (options && !formData.has('people')) {
+            statusEl.textContent = 'Select at least one person.';
+            return;
+        }
         selected.forEach(f => formData.append('files[]', f));
 
         submitBtn.disabled = true;
