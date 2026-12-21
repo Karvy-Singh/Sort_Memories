@@ -106,3 +106,12 @@ APP_ENV=production gunicorn -b 0.0.0.0:5000 final:facerecog
 
 
 
+
+## Running tests
+
+```sh
+pip install -r requirements-test.txt
+python -m pytest
+```
+
+Face recognition is replaced by a fake, so the tests need no dlib build, models or real photos. All files are written to temporary directories.

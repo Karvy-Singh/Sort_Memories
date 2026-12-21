@@ -1,25 +1,13 @@
 """Tests for application configuration and isolated temporary directory usage."""
 
-import importlib.util
 import io
 import os
-import sys
-import types
 
 import numpy as np
 import pytest
 from PIL import Image
 
 import config
-
-if importlib.util.find_spec("face_recognition") is None:
-    _stub = types.ModuleType("face_recognition")
-    _stub.load_image_file = lambda path: np.zeros((100, 100, 3), dtype=np.uint8)
-    _stub.face_locations = lambda image: []
-    _stub.face_encodings = lambda image, locations: []
-    _stub.face_distance = lambda known, enc: np.array([])
-    _stub.compare_faces = lambda known, face, tolerance=0.6: []
-    sys.modules["face_recognition"] = _stub
 
 import final
 
@@ -81,6 +69,7 @@ def test_default_configuration_values(monkeypatch):
         "MATCH_DISTANCE",
         "FACE_MATCH_TOLERANCE",
         "MAX_DASHBOARD_PHOTOS",
+        "FACE_MIN_MARGIN",
     ):
         monkeypatch.delenv(var, raising=False)
 
@@ -104,6 +93,7 @@ def test_default_configuration_values(monkeypatch):
     assert cfg["MAX_UPLOAD_SIZE"] == 10 * 1024 * 1024
     assert cfg["MAX_CONTENT_LENGTH"] == 200 * 1024 * 1024
     assert cfg["MATCH_DISTANCE"] == 0.5
+    assert cfg["FACE_MIN_MARGIN"] == 0.0
     assert cfg["MAX_DASHBOARD_PHOTOS"] == 12
 
 
@@ -181,6 +171,7 @@ def test_debug_mode_safety(monkeypatch):
     [
         ("APP_ENV", "staging"),
         ("MATCH_DISTANCE", "0"),
+        ("FACE_MIN_MARGIN", "-0.1"),
         ("MATCH_DISTANCE", "-0.2"),
         ("MATCH_DISTANCE", "not-a-number"),
         ("MAX_UPLOAD_SIZE", "0"),
