@@ -38,4 +38,4 @@ The development server processes photos on your machine. It saves temporary refe
 
 ## Contributing
 
-Fork the repository, clone your fork, and create a branch for your change. Follow the setup above. There is no automated test suite in the current checkout. For a manual check, try both upload forms with images you have permission to use and inspect `saved_data/` for the expected output. Open a pull request against upstream `main`, link the issue, and describe the platform and checks you used.
+Fork the repository, clone your fork, and create a branch for your change. Follow the setup above. Run the automated tests as described in the README. For a manual check, try both upload forms with images you have permission to use and inspect `saved_data/` for the expected output. Open a pull request against upstream `main`, link the issue, and describe the platform and checks you used.

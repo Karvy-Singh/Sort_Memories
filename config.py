@@ -115,6 +115,7 @@ class BaseConfig:
     MAX_UPLOAD_SIZE = 10 * 1024 * 1024  # 10 MiB per image
     MAX_CONTENT_LENGTH = 200 * 1024 * 1024  # 200 MiB per request
     MATCH_DISTANCE = 0.5  # lower = stricter face match
+    FACE_MIN_MARGIN = 0.0  # required gap between the two closest people
     MAX_DASHBOARD_PHOTOS = 12
 
 
@@ -255,6 +256,9 @@ def load_config(config_override=None):
             base_cls.MATCH_DISTANCE,
             minimum=0.0,
             exclusive_min=True,
+        ),
+        'FACE_MIN_MARGIN': _env_float(
+            ('FACE_MIN_MARGIN',), base_cls.FACE_MIN_MARGIN, minimum=0.0
         ),
         'MAX_DASHBOARD_PHOTOS': _env_int(
             ('MAX_DASHBOARD_PHOTOS',), base_cls.MAX_DASHBOARD_PHOTOS, minimum=0
