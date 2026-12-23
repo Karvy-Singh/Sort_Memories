@@ -1,10 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Sort photos{% endblock %}
+{% block kicker %}<p class="kicker">Step 2 of 2 · Group photos</p>{% endblock %}
 {% block heading %}Sort your photos{% endblock %}
-{% block intro %}Upload group photos{% endblock %}
+{% block intro %}Upload group photos to keep the ones matching your selection.{% endblock %}
 {% block drop_zone_text %}Drop photos here, or choose files{% endblock %}
 {% block submit_label %}Sort photos{% endblock %}
 {% block fetch_url %}/recog{% endblock %}
+{% block submit_mode %}fetch{% endblock %}
 {% block notice %}
     {% if people %}
         <form id="matchOptions" class="notice">
@@ -36,15 +38,4 @@
         View Matched Results
     </a>
 </div>
-
-<style>
-.results-link-container {
-    width: 100%;
-    display: flex;
-    justify-content: center;
-    margin: 30px auto;
-    padding: 0 15px;
-    box-sizing: border-box;
-}
-</style>
 {% endblock %}

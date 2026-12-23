@@ -1,7 +1,10 @@
-
 {% extends "base.html" %}
 
 {% block title %}Dashboard{% endblock %}
+
+{% block kicker %}
+<p class="kicker">Overview</p>
+{% endblock %}
 
 {% block heading %}
 Your memories, organised.
@@ -12,186 +15,6 @@ Looking for your friends in photos? We got you!
 {% endblock %}
 
 {% block page_content %}
-
-<style>
-    .dashboard-stats {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 1rem;
-        margin-top: 2rem;
-    }
-
-    .stat-card:nth-child(odd) { transform: rotate(-0.8deg); }
-    .stat-card:nth-child(even) { transform: rotate(0.8deg); }
-
-    .stat-card {
-        position: relative;
-        background: var(--surface);
-        border: 1px solid var(--line);
-        border-radius: 16px;
-        padding: 1.5rem;
-        box-shadow: var(--shadow);
-    }
-
-    .stat-card:nth-child(1) { background: var(--blue-soft); }
-    .stat-card:nth-child(2) { background: var(--yellow-soft); }
-
-    .stat-card:nth-child(1) .number { color: var(--blue-deep); }
-    .stat-card:nth-child(2) .number { color: #8a6406; }
-
-    .stat-card .number {
-        font-family: var(--display);
-        font-size: 3rem;
-        font-weight: 600;
-        line-height: 1.2;
-        margin: 0.5rem 0;
-    }
-
-    .stat-card .description {
-        color: var(--muted);
-        font-size: 0.9rem;
-    }
-
-    .dashboard-actions {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 1rem;
-        margin-top: 2rem;
-    }
-
-    .action-card {
-        background: var(--surface);
-        border: 1px solid var(--line);
-        border-radius: 16px;
-        padding: 1.5rem;
-    }
-
-    .action-card h2 {
-        font-family: var(--display);
-        font-weight: 600;
-        font-size: 1.4rem;
-        margin: 0 0 0.5rem;
-    }
-
-    .action-card p {
-        color: var(--muted);
-        font-size: 0.95rem;
-        min-height: 3rem;
-    }
-
-    .action-card a {
-        display: inline-block;
-        text-decoration: none;
-        font-weight: 600;
-        background: var(--green);
-        color: var(--green-ink);
-        padding: 0.65rem 1.2rem;
-        border-radius: 999px;
-    }
-
-    .action-card:nth-child(1) { background: var(--mint-soft); }
-    .action-card:nth-child(2) { background: var(--lilac-soft); }
-
-    .action-card:nth-child(2) a {
-        background: var(--rose);
-        color: var(--rose-ink);
-    }
-
-    .action-card a:focus-visible {
-        outline: 3px solid var(--green);
-        outline-offset: 2px;
-    }
-
-    .setup-notice {
-        margin-top: 1.5rem;
-        padding: 1rem;
-        border-radius: 12px;
-        background: var(--yellow-soft);
-        border: 1px solid var(--yellow);
-    }
-
-    .kept-heading {
-        display: inline-block;
-        background: var(--yellow);
-        padding: 0.1rem 0.7rem;
-        border-radius: 6px;
-        transform: rotate(-1deg);
-        font-family: var(--display);
-        font-weight: 600;
-        font-size: 1.6rem;
-        margin: 3rem 0 0.25rem;
-    }
-
-    .kept-note {
-        font-family: var(--hand);
-        font-size: 1.2rem;
-        color: var(--muted);
-        margin: 0;
-    }
-
-    .kept-grid {
-        list-style: none;
-        margin: 1.75rem 0 0;
-        padding: 0;
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
-        gap: 1.75rem 1.25rem;
-    }
-
-    .kept-grid li {
-        position: relative;
-        transform: rotate(-1.5deg);
-        filter: var(--stamp-shadow);
-    }
-
-    .kept-grid li:nth-child(5n+1) { --tc: var(--rose); --paper: var(--tint); }
-    .kept-grid li:nth-child(5n+2) { --tc: var(--blue); --paper: var(--blue-soft); }
-    .kept-grid li:nth-child(5n+3) { --tc: var(--yellow); --paper: var(--yellow-soft); }
-    .kept-grid li:nth-child(5n+4) { --tc: var(--mint); --paper: var(--mint-soft); }
-    .kept-grid li:nth-child(5n)   { --tc: var(--lilac); --paper: var(--lilac-soft); }
-
-    .kept-grid li:nth-child(even) { transform: rotate(1.4deg); }
-    .kept-grid li:nth-child(3n) { transform: rotate(-0.5deg); }
-
-    .kept-grid a { color: inherit; text-decoration: none; display: block; }
-    .kept-grid a:focus-visible { outline: 3px solid var(--rose); outline-offset: 4px; }
-
-    .kept-grid img { aspect-ratio: 4 / 5; }
-
-    .kept-grid .cap {
-        display: block;
-        margin-top: 0.375rem;
-        font-family: var(--hand);
-        font-size: 1.05rem;
-        line-height: 1.2;
-        color: var(--muted);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .kept-empty {
-        margin-top: 1.25rem;
-        padding: 1.25rem;
-        border: 2px solid var(--line);
-        border-radius: 16px;
-        color: var(--muted);
-        text-align: center;
-    }
-
-    @media (prefers-reduced-motion: no-preference) {
-        .kept-grid li { transition: transform .15s; }
-        .kept-grid li:hover { transform: rotate(0deg) scale(1.04); z-index: 1; }
-    }
-
-    @media (max-width: 30rem) {
-        .dashboard-stats,
-        .dashboard-actions {
-            grid-template-columns: 1fr;
-        }
-    }
-</style>
-
 <section class="dashboard-stats" aria-label="Your statistics">
 
     <article class="stat-card tape t-blue">
@@ -220,22 +43,21 @@ Looking for your friends in photos? We got you!
     <div class="setup-notice" role="status">
         <strong>Get started</strong>
         <p>
-            Upload photographs of people you want to find.
-            <br>
-            Sort your photographs with ease!
+            Upload photographs of people you want to find, then sort your group photographs with ease!
         </p>
     </div>
 {% endif %}
 
-<section class="dashboard-actions">
+<section class="dashboard-actions" aria-label="Workflow steps">
 
     <article class="action-card">
-        <h2>Add People</h2>
-
-        <p>
-            Upload photographs to register
-            the people you want to recognise.
-        </p>
+        <div>
+            <h2>1. Add People</h2>
+            <p>
+                Upload photographs to register
+                the people you want to recognise.
+            </p>
+        </div>
 
         <a href="{{ url_for('upload_file') }}">
             Add people
@@ -243,12 +65,13 @@ Looking for your friends in photos? We got you!
     </article>
 
     <article class="action-card">
-        <h2>Sort Photos</h2>
-
-        <p>
-            Upload photographs and find
-            pictures with all or any of the people you select.
-        </p>
+        <div>
+            <h2>2. Sort Photos</h2>
+            <p>
+                Upload photographs and find
+                pictures with all or any of the people you select.
+            </p>
+        </div>
 
         {% if has_people %}
             <a href="{{ url_for('facerecog_process') }}">
@@ -261,20 +84,27 @@ Looking for your friends in photos? We got you!
         {% endif %}
     </article>
 
-
 </section>
 
-<h2 class="kept-heading">Your Photos</h2>
+<div class="kept-head">
+    <div>
+        <h2 class="kept-heading">Your Photos</h2>
+        {% if photos %}
+            <p class="kept-note">
+                {% if sorted_photos > photos|length %}
+                    Your {{ photos|length }} newest of {{ sorted_photos }} kept photos
+                {% else %}
+                    Photos that matched your selection
+                {% endif %}
+            </p>
+        {% endif %}
+    </div>
+    {% if photos %}
+        <a class="quiet" href="{{ url_for('results') }}">Open results gallery</a>
+    {% endif %}
+</div>
 
 {% if photos %}
-    <p class="kept-note">
-        {% if sorted_photos > photos|length %}
-            Your {{ photos|length }} newest of {{ sorted_photos }} kept photos
-        {% else %}
-            Photos that matched your selection
-        {% endif %}
-    </p>
-
     <ul class="kept-grid">
         {% for name in photos %}
             <li class="tape">
