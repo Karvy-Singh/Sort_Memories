@@ -1,6 +1,50 @@
 {% extends "base.html" %}
-
-{% block title %}Face Recognition{% endblock %}
-{% block heading %}Upload the images for face recognition{% endblock %}
-{% block drop_zone_text %}Drag and drop images for recognition here or click to upload{% endblock %}
+{% block title %}Sort photos{% endblock %}
+{% block heading %}Sort your photos{% endblock %}
+{% block intro %}Upload group photos{% endblock %}
+{% block drop_zone_text %}Drop photos here, or choose files{% endblock %}
+{% block submit_label %}Sort photos{% endblock %}
 {% block fetch_url %}/recog{% endblock %}
+{% block notice %}
+    {% if people %}
+        <form id="matchOptions" class="notice">
+            <fieldset>
+                <legend>Who are you looking for?</legend>
+                {% for id, name in people.items() %}
+                    <label><input type="checkbox" name="people" value="{{ id }}" checked> {{ name }}</label>
+                {% endfor %}
+            </fieldset>
+            <fieldset>
+                <legend>Keep photos with</legend>
+                <label><input type="radio" name="rule" value="all" checked> All selected people</label>
+                <label><input type="radio" name="rule" value="any"> Any selected person</label>
+            </fieldset>
+            <a href="{{ url_for('upload_file') }}">Manage people</a>
+        </form>
+    {% else %}
+        <div class="notice" role="alert">
+            <strong>No people added yet</strong>
+            <p>Add people before sorting your photos.</p>
+            <a href="{{ url_for('upload_file') }}">Add people</a>
+        </div>
+    {% endif %}
+{% endblock %}
+{% block locked %}{{ 'false' if people else 'true' }}{% endblock %}
+{% block extra_content %}
+<div class="results-link-container">
+    <a href="{{ url_for('results') }}" class="next">
+        View Matched Results
+    </a>
+</div>
+
+<style>
+.results-link-container {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    margin: 30px auto;
+    padding: 0 15px;
+    box-sizing: border-box;
+}
+</style>
+{% endblock %}

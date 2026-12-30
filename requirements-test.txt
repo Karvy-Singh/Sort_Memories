@@ -1,0 +1,7 @@
+# Test dependencies. face_recognition and dlib are faked in tests/conftest.py.
+Flask>=3.1.0
+Werkzeug>=3.1.3
+Flask-Cors>=4.0
+Pillow>=10.0.0
+numpy
+pytest>=8.0
