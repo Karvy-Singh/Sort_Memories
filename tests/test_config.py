@@ -233,8 +233,9 @@ def test_enrollment_and_recog_use_configured_paths(tmp_path, monkeypatch):
     assert recog_resp.status_code == 200
     assert recog_resp.get_json()["saved"] == 1
     assert len(seen_recog_paths) == 1
-    assert os.path.commonpath([seen_recog_paths[0], app.config["UPLOAD_FOLDER_2"]]) == app.config["UPLOAD_FOLDER_2"]
-    assert not os.path.exists(seen_recog_paths[0])  # staging file cleaned up
+    request_folder = os.path.dirname(seen_recog_paths[0])
+    assert os.path.dirname(request_folder) == app.config["UPLOAD_TEMP_DIR"]
+    assert not os.path.exists(request_folder)
     assert os.path.isfile(os.path.join(app.config["SAVED_DATA_FOLDER"], "group.jpg"))
 
 

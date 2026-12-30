@@ -3,6 +3,7 @@ import shutil
 import tempfile
 from base64 import b64encode
 from collections import defaultdict
+from filecmp import cmp
 from io import BytesIO
 
 import face_recognition
@@ -25,11 +26,10 @@ def get_setting(key):
 
 
 def create_temp_dir():
-    """Create a temporary directory under the configured UPLOAD_TEMP_DIR if set."""
-    temp_root = get_setting('UPLOAD_TEMP_DIR')
-    if temp_root:
-        os.makedirs(temp_root, exist_ok=True)
-    return tempfile.TemporaryDirectory(dir=temp_root)
+    """Give each group upload a private staging directory."""
+    temp_root = get_setting('UPLOAD_TEMP_DIR') or get_setting('UPLOAD_FOLDER_2')
+    os.makedirs(temp_root, exist_ok=True)
+    return tempfile.TemporaryDirectory(prefix='sort-memories-', dir=temp_root)
 
 
 def allowed_file(filename):
@@ -77,7 +77,7 @@ def validate_image(file):
 
     return True, filename
 
-def validate_upload_batch(files, destination_folder):
+def validate_upload_batch(files):
     if not files or all(not f.filename for f in files):
         return None, "No files selected.", 400
 
@@ -94,27 +94,11 @@ def validate_upload_batch(files, destination_folder):
         if filename in seen_filenames:
             return None, "Duplicate filenames detected.", 409
 
-        file_path = os.path.join(destination_folder, filename)
-        if os.path.exists(file_path):
-            return None, f"File '{filename}' already exists.", 409
-
         seen_filenames.add(filename)
         validated_files.append((f, filename))
 
     return validated_files, None, None
 
-
-def save_upload(file, destination_folder, filename):
-    file_path = os.path.join(destination_folder, filename)
-
-    try:
-        file.stream.seek(0)
-        with open(file_path, "xb") as destination:
-            shutil.copyfileobj(file.stream, destination)
-        return file_path
-
-    except FileExistsError:
-        return None
 
 def unique_path(folder, filename):
     """Avoid overwriting an earlier result with the same file name."""
@@ -125,6 +109,30 @@ def unique_path(folder, filename):
         path = os.path.join(folder, f'{stem}_{n}{ext}')
         n += 1
     return path
+
+
+def keep_result(path, saved_folder, filename):
+    """Publish a complete result without replacing an existing photo."""
+    stem, extension = os.path.splitext(filename)
+    result_path = os.path.join(saved_folder, filename)
+    suffix = 1
+
+    # Stage the copy on the destination filesystem so linking is atomic.
+    with tempfile.TemporaryDirectory(prefix='sort-memories-', dir=saved_folder) as folder:
+        staged_path = shutil.copy(path, folder)
+        while True:
+            try:
+                os.link(staged_path, result_path)
+                return True
+            except FileExistsError:
+                try:
+                    if not os.path.islink(result_path) and cmp(staged_path, result_path, shallow=False):
+                        return False
+                except FileNotFoundError:
+                    # The gallery can clear results while a batch is running.
+                    continue
+                result_path = os.path.join(saved_folder, f'{stem}_{suffix}{extension}')
+                suffix += 1
 
 
 def save_to_temp(file_storage, tmp_dir):
@@ -483,17 +491,12 @@ def facerecog_process():
             error=f'Upload at most {max_files} images at a time.'
         ), 400
 
-    upload_folder_2 = get_setting('UPLOAD_FOLDER_2')
-    os.makedirs(upload_folder_2, exist_ok=True)
-    validated_files, error, status = validate_upload_batch(
-        files, upload_folder_2
-    )
+    validated_files, error, status = validate_upload_batch(files)
 
     if error:
         return jsonify(error=error), status
 
     saved_folder = get_setting('SAVED_DATA_FOLDER')
-    os.makedirs(saved_folder, exist_ok=True)
 
     rule = request.form.get("rule", "all")
     if rule not in ("all", "any"):
@@ -512,43 +515,33 @@ def facerecog_process():
     results = []
     kept = 0
 
-    for f, filename in validated_files:
-        path = save_upload(f, upload_folder_2, filename)
-
-        if path is None:
-            return jsonify(
-                error=f"File '{filename}' already exists."
-            ), 409
-
-        try:
-            image = face_recognition.load_image_file(path)
-            locations = face_recognition.face_locations(image)
-
-            faces = face_recognition.face_encodings(image, locations) if locations else []
-            result = match_faces(data, faces, selected, rule)
-            if result["passed"]:
-                existing = os.path.join(saved_folder, filename)
-                if os.path.isfile(existing) and os.path.getsize(existing) == os.path.getsize(path):
-                    # Same photo sorted again: don't pile up copies.
-                    result["reason"] += " (already in your kept photos)"
-                else:
-                    shutil.copy(path, unique_path(saved_folder, filename))
-                kept += 1
-            status = "saved" if result["passed"] else "no_match"
-            results.append({"name": filename, "status": status, **result})
-
-        except Exception as e:
-            print(f'Error processing {filename}: {e}')
-            results.append({
-                'name': filename,
-                'status': 'skipped',
-                'reason': 'Could not process this image'
-            })
-        finally:
-            try:
-                os.remove(path)
-            except FileNotFoundError:
-                pass
+    try:
+        os.makedirs(saved_folder, exist_ok=True)
+        with create_temp_dir() as upload_folder:
+            for upload, filename in validated_files:
+                path = os.path.join(upload_folder, filename)
+                try:
+                    upload.save(path)
+                    image = face_recognition.load_image_file(path)
+                    locations = face_recognition.face_locations(image)
+                    faces = face_recognition.face_encodings(image, locations) if locations else []
+                    result = match_faces(data, faces, selected, rule)
+                    if result["passed"]:
+                        if not keep_result(path, saved_folder, filename):
+                            result["reason"] += " (already in your kept photos)"
+                        kept += 1
+                    status = "saved" if result["passed"] else "no_match"
+                    results.append({"name": filename, "status": status, **result})
+                except Exception:
+                    current_app.logger.exception("Could not process group image %s", filename)
+                    results.append({
+                        'name': filename,
+                        'status': 'skipped',
+                        'reason': 'Could not process this image'
+                    })
+    except OSError:
+        current_app.logger.exception("Could not complete group upload")
+        return jsonify(error="Could not process the group batch. Please try again."), 500
 
     return jsonify(
         saved=kept,

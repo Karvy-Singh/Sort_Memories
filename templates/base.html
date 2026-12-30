@@ -501,7 +501,7 @@
 
         submitBtn.disabled = true;
         submitBtn.textContent = 'Working…';
-        statusEl.replaceChildren();
+        statusEl.textContent = 'Processing photos…';
 
         try {
             const response = await fetch(FETCH_URL, { method: 'POST', body: formData });

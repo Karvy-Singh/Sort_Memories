@@ -86,7 +86,7 @@ Runtime settings are loaded in `config.py` from environment variables with safe 
 | `UPLOAD_FOLDER` | `<BASE_DIR>/uploads` | Reference upload directory path. |
 | `UPLOAD_FOLDER_2` | `<BASE_DIR>/uploads2` | Staging directory for group photo uploads during recognition. |
 | `SAVED_DATA_FOLDER` | `<BASE_DIR>/saved_data` | Directory where matched group photos are saved and served from. |
-| `UPLOAD_TEMP_DIR` (or `TEMP_DIR`) | System temp directory | Parent directory for per-request temporary upload staging folders. |
+| `UPLOAD_TEMP_DIR` (or `TEMP_DIR`) | `UPLOAD_FOLDER_2` | Parent directory for per-request group upload staging folders. |
 | `ENROLLMENT_ARCHIVE_PATH` | `<BASE_DIR>/enrollment.npz` | Path to the named-people enrollment archive. |
 | `KNOWN_ENCODINGS_PATH` | `<BASE_DIR>/known_encodings.npy` | Legacy reference face encodings path (used for import if no archive exists). |
 | `KNOWN_LABELS_PATH` | `<BASE_DIR>/known_labels.npy` | Path to stored reference face labels. |

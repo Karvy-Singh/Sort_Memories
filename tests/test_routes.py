@@ -126,11 +126,27 @@ def test_duplicate_names_in_one_batch(enrolled):
     assert files_in("UPLOAD_FOLDER_2") == []
 
 
-def test_existing_staged_file_is_not_overwritten_or_deleted(enrolled):
+def test_requests_use_separate_staging_directories(enrolled, monkeypatch):
     folder("UPLOAD_FOLDER_2").mkdir()
     existing = folder("UPLOAD_FOLDER_2") / "group.png"
     existing.write_bytes(b"original")
-    assert sort(enrolled, upload()).status_code == 409
+    request_folders = []
+    load = final.face_recognition.load_image_file
+
+    def record_path(path):
+        staged = Path(path)
+        assert staged.is_file()
+        request_folders.append(staged.parent)
+        return load(path)
+
+    monkeypatch.setattr(final.face_recognition, "load_image_file", record_path)
+    for _ in range(2):
+        response = sort(enrolled, upload())
+        assert response.status_code == 200
+        assert response.json["results"][0]["status"] == "no_match"
+
+    assert len(set(request_folders)) == 2
+    assert all(path.parent == existing.parent and not path.exists() for path in request_folders)
     assert existing.read_bytes() == b"original"
 
 
@@ -179,10 +195,14 @@ def test_resorting_the_same_photo_does_not_duplicate_it(enrolled, scene):
 
 def test_different_photo_with_same_name_is_kept_separately(enrolled, scene):
     scene["group.png"] = [0, 1]
-    first = image_bytes()
-    second = first + b"extra"  # still a valid PNG, but a different size
+    image = image_bytes()
+    first = image + b"first"
+    second = image + b"other"  # different contents, same size
     sort(enrolled, upload(data=first))
     sort(enrolled, upload(data=second))
+    result = sort(enrolled, upload(data=second)).json["results"][0]
+    assert "already in your kept photos" in result["reason"]
     saved = folder("SAVED_DATA_FOLDER")
     assert (saved / "group.png").read_bytes() == first
     assert (saved / "group_1.png").read_bytes() == second
+    assert files_in("SAVED_DATA_FOLDER") == ["group.png", "group_1.png"]
