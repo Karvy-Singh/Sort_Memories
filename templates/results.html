@@ -3,7 +3,7 @@
 
 {% block title %}Matched Memories{% endblock %}
 {% block heading %}Your Matched Memories{% endblock %}
-{% block intro %}Every photo with everyone you're looking for.{% endblock %}
+{% block intro %}Preview or download the photos that matched your search.{% endblock %}
 
 {% block page_content %}
 
@@ -20,7 +20,6 @@
     .results-count {
         color: var(--muted);
         font-family: var(--hand);
-        font-size: 1.2rem;
         margin: 0;
     }
 
@@ -59,7 +58,7 @@
         margin: 2rem 0 0;
         padding: 0;
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
         gap: 2rem 1.25rem;
     }
 
@@ -67,42 +66,26 @@
         position: relative;
         min-width: 0;
         filter: var(--stamp-shadow);
-        transition: transform 0.15s ease;
     }
 
     .result-card:nth-child(5n+1) {
-        --tc: var(--rose);
-        --paper: var(--tint);
         transform: rotate(-1.2deg);
     }
 
     .result-card:nth-child(5n+2) {
-        --tc: var(--blue);
-        --paper: var(--blue-soft);
         transform: rotate(1deg);
     }
 
     .result-card:nth-child(5n+3) {
-        --tc: var(--yellow);
-        --paper: var(--yellow-soft);
         transform: rotate(-0.6deg);
     }
 
     .result-card:nth-child(5n+4) {
-        --tc: var(--mint);
-        --paper: var(--mint-soft);
         transform: rotate(1.2deg);
     }
 
     .result-card:nth-child(5n) {
-        --tc: var(--lilac);
-        --paper: var(--lilac-soft);
         transform: rotate(-0.8deg);
-    }
-
-    .result-card:hover {
-        transform: rotate(0deg) scale(1.035);
-        z-index: 1;
     }
 
     .result-card .stamp {
@@ -125,7 +108,6 @@
         display: block;
         margin-top: 0.5rem;
         font-family: var(--hand);
-        font-size: 1.05rem;
         color: var(--muted);
         overflow-wrap: anywhere;
     }
@@ -151,7 +133,6 @@
     border-radius: 999px;
     cursor: pointer;
     text-decoration: none;
-    font-size: 14px;
     font-weight: 600;
     }
 
@@ -174,8 +155,8 @@
         margin-top: 1.5rem;
         padding: 2.5rem 1.5rem;
         text-align: center;
-        background: var(--yellow-soft);
-        border: 1px solid var(--yellow);
+        background: var(--note);
+        border: 1px solid var(--line);
         border-radius: 16px;
     }
 
@@ -192,14 +173,14 @@
         display: none;
         position: fixed;
         inset: 0;
-        z-index: 20;
+        border: 0; width: 100%; height: 100%; max-width: none; max-height: none;
         align-items: center;
         justify-content: center;
         padding: 2rem;
         background: rgba(20, 25, 35, 0.88);
     }
 
-    .preview-modal.is-open {
+    .preview-modal[open] {
         display: flex;
     }
 
@@ -216,7 +197,7 @@
         position: absolute;
         top: 1rem;
         right: 1.5rem;
-        font-size: 2.5rem;
+        font-size: 2.25rem;
         color: white;
         background: none;
         border: 0;
@@ -224,7 +205,7 @@
     }
 
     .preview-close:focus-visible {
-        outline: 3px solid var(--yellow);
+        outline: 3px solid var(--line);
         outline-offset: 4px;
     }
 
@@ -234,7 +215,6 @@
     }
 
     .gallery-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 1.5rem 0.85rem;
     }
 
@@ -249,7 +229,6 @@
 
     .card-actions button,
     .card-actions a {
-        font-size: 0.8rem;
         padding: 0.4rem 0.5rem;
     }
 }
@@ -324,15 +303,13 @@
     </section>
 {% endif %}
 
-<div class="preview-modal" id="previewModal"
-     role="dialog" aria-modal="true"
-     aria-label="Image preview" aria-hidden="true">
+<dialog class="preview-modal" id="previewModal" aria-label="Image preview">
     <button type="button" class="preview-close"
             id="closePreview" aria-label="Close preview">
         &times;
     </button>
-    <img id="previewImage" src="" alt="">
-</div>
+    <img id="previewImage" alt="">
+</dialog>
 
 {% endblock %}
 
@@ -341,26 +318,18 @@
     const modal = document.getElementById('previewModal');
     const previewImage = document.getElementById('previewImage');
     const closeButton = document.getElementById('closePreview');
-    let previousFocus = null;
 
     function openPreview(src, alt) {
-        previousFocus = document.activeElement;
         previewImage.src = src;
         previewImage.alt = alt;
-        modal.classList.add('is-open');
-        modal.setAttribute('aria-hidden', 'false');
-        closeButton.focus();
+        modal.showModal();
     }
 
     function closePreview() {
-        modal.classList.remove('is-open');
-        modal.setAttribute('aria-hidden', 'true');
-        previewImage.src = '';
-
-        if (previousFocus) {
-            previousFocus.focus();
-        }
+        modal.close();
     }
+
+    modal.addEventListener('close', () => previewImage.removeAttribute('src'));
 
     document.querySelectorAll('[data-preview-url]').forEach(element => {
         element.addEventListener('click', () => {
@@ -375,12 +344,6 @@
 
     modal.addEventListener('click', event => {
         if (event.target === modal) {
-            closePreview();
-        }
-    });
-
-    document.addEventListener('keydown', event => {
-        if (event.key === 'Escape' && modal.classList.contains('is-open')) {
             closePreview();
         }
     });
